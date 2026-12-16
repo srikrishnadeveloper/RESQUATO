@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart'; // Import geolocator
 import 'package:permission_handler/permission_handler.dart'; // Import permission handler
 import 'package:geocoding/geocoding.dart'; // Import geocoding package
+import 'package:my_flutter_app/demo_mode.dart';
 
 class FuelDeliveryPage extends StatefulWidget {
   final dynamic username; // Accept dynamic username
@@ -103,15 +104,18 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
 
   Future<void> _sendRequest() async {
     if (!_formKey.currentState!.validate()) {
-      // Check if fuel type is selected, as it's not part of form validation
-      if (_selectedFuelType == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please select a fuel type.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      return;
+    }
+
+    // Fuel type is selected with radio controls, so it is validated here
+    // rather than by the form itself.
+    if (_selectedFuelType == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a fuel type.'),
+          backgroundColor: Colors.red,
+        ),
+      );
       return;
     }
 
@@ -119,7 +123,6 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
       _isLoading = true;
     });
 
-    final supabase = Supabase.instance.client;
     final fuelQuantity = double.tryParse(_fuelQuantityController.text);
     final paymentAmount = double.tryParse(_paymentAmountController.text);
 
@@ -143,6 +146,33 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
       setState(() => _isLoading = false);
       return;
     }
+
+    if (kResquatoDemoMode) {
+      await Future.delayed(const Duration(milliseconds: 650));
+      if (mounted) {
+        recordDemoStatus('Fuel delivery request received');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Demo fuel request submitted successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _formKey.currentState?.reset();
+        _locationController.clear();
+        _customMessageController.clear();
+        _fuelQuantityController.clear();
+        _paymentAmountController.clear();
+        setState(() {
+          _selectedFuelType = null;
+          _latitude = null;
+          _longitude = null;
+          _isLoading = false;
+        });
+      }
+      return;
+    }
+
+    final supabase = Supabase.instance.client;
 
     try {
       await supabase.from('fuel_requests').insert({

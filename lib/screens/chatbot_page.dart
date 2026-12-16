@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter/services.dart'; // Required for HapticFeedback
+import 'package:my_flutter_app/demo_mode.dart';
 
 class ChatbotPage extends StatefulWidget {
   const ChatbotPage({super.key});
@@ -11,19 +12,60 @@ class ChatbotPage extends StatefulWidget {
 }
 
 class _ChatbotPageState extends State<ChatbotPage> {
+  static const _demoMode = kResquatoDemoMode;
+
   final TextEditingController _messageController = TextEditingController();
   final List<Map<String, dynamic>> _messages = []; // Add timestamp to messages
   // TODO: Load API key from environment variables or secure storage
-  final String _apiKey = const String.fromEnvironment('GOOGLE_API_KEY', defaultValue: '');
+  final String _apiKey = const String.fromEnvironment(
+    'GOOGLE_API_KEY',
+    defaultValue: '',
+  );
   final String _model =
       'gemini-1.5-flash'; // You can change to gemini-2.0-pro if you enable that
   Future<void> _sendMessage(String message) async {
     // Check if API key is available
-    if (_apiKey.isEmpty) {
+    if (_apiKey.isEmpty && !_demoMode) {
       setState(() {
         _messages.add({
           'sender': 'bot',
-          'text': '❌ API key not configured. Please contact the app administrator.',
+          'text':
+              '❌ API key not configured. Please contact the app administrator.',
+          'timestamp': DateTime.now(),
+        });
+      });
+      return;
+    }
+
+    if (_demoMode) {
+      final timestamp = DateTime.now();
+      setState(() {
+        _messages.add({
+          'sender': 'user',
+          'text': message,
+          'timestamp': timestamp,
+        });
+      });
+
+      await Future.delayed(const Duration(milliseconds: 550));
+      final lower = message.toLowerCase();
+      final botText =
+          lower.contains('fuel') ||
+                  lower.contains('petrol') ||
+                  lower.contains('diesel')
+              ? 'Demo response: share your fuel type, quantity and exact location in the Fuel Delivery tab. Keep the vehicle parked safely and avoid ignition sources while waiting.'
+              : lower.contains('tow') ||
+                  lower.contains('breakdown') ||
+                  lower.contains('battery') ||
+                  lower.contains('tyre') ||
+                  lower.contains('tire')
+              ? 'Demo response: move to a safe shoulder if possible, switch on hazard lights, then use Road Service with your vehicle type and problem category so the assistance team has the right equipment.'
+              : 'Demo response: describe the vehicle symptoms, warning lights and whether the vehicle still starts. For a real deployment, ResQAuto connects this chat to Gemini; this review build intentionally uses offline canned answers.';
+
+      setState(() {
+        _messages.add({
+          'sender': 'bot',
+          'text': botText,
           'timestamp': DateTime.now(),
         });
       });
@@ -107,7 +149,9 @@ class _ChatbotPageState extends State<ChatbotPage> {
     _messages.add({
       'sender': 'bot',
       'text':
-          '🔧 Hello! I\'m **ResQAuto AI Support**. How can I assist you with your vehicle problems today?',
+          _demoMode
+              ? '🔧 Hello! I\'m ResQAuto AI Support. Demo mode uses offline canned answers — no API key or network required.'
+              : '🔧 Hello! I\'m ResQAuto AI Support. How can I assist you with your vehicle problems today?',
       'timestamp': DateTime.now(),
     });
   }

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:my_flutter_app/demo_mode.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class BookServicePage extends StatefulWidget {
@@ -99,6 +100,16 @@ class _BookServicePageState extends State<BookServicePage> {
   }
 
   Future<void> _sendRequest() async {
+    if (_selectedDate == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a preferred date.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -106,6 +117,35 @@ class _BookServicePageState extends State<BookServicePage> {
     setState(() {
       _isLoading = true;
     });
+
+    if (kResquatoDemoMode) {
+      await Future.delayed(const Duration(milliseconds: 650));
+      if (mounted) {
+        recordDemoStatus('Service booking request received');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Demo service request submitted successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _formKey.currentState?.reset();
+        _locationController.clear();
+        _customMessageController.clear();
+        _customVehicleController.clear();
+        _phoneNumberController.clear();
+        _alternateNumberController.clear();
+        setState(() {
+          _selectedVehicleType = null;
+          _selectedTimeSlot = null;
+          _selectedDate = null;
+          _latitude = null;
+          _longitude = null;
+          _isCustomVehicleVisible = false;
+          _isLoading = false;
+        });
+      }
+      return;
+    }
 
     final supabase = Supabase.instance.client;
 

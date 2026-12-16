@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:my_flutter_app/demo_mode.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RoadServicePage extends StatefulWidget {
@@ -105,6 +106,34 @@ class _RoadServicePageState extends State<RoadServicePage> {
     setState(() {
       _isLoading = true;
     });
+
+    if (kResquatoDemoMode) {
+      await Future.delayed(const Duration(milliseconds: 650));
+      if (mounted) {
+        recordDemoStatus('Road service request received');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Demo road service request submitted successfully!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        _formKey.currentState?.reset();
+        _locationController.clear();
+        _customMessageController.clear();
+        _phoneNumberController.clear();
+        _alternateNumberController.clear();
+        _customVehicleController.clear();
+        setState(() {
+          _selectedVehicleType = null;
+          _selectedProblemCategory = null;
+          _latitude = null;
+          _longitude = null;
+          _isCustomVehicleVisible = false;
+          _isLoading = false;
+        });
+      }
+      return;
+    }
 
     final supabase = Supabase.instance.client;
 

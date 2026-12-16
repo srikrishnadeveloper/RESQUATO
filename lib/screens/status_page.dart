@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart'; // Add this import for date formatting
 import 'dart:async';
+import 'package:my_flutter_app/demo_mode.dart';
 
 class StatusPage extends StatefulWidget {
   final String username;
@@ -13,7 +14,7 @@ class StatusPage extends StatefulWidget {
 }
 
 class StatusPageState extends State<StatusPage> {
-  static const _demoMode = String.fromEnvironment('RESQUATO_DEMO') == 'true';
+  static const _demoMode = kResquatoDemoMode;
 
   final bool _isLoading = false;
   List<Map<String, dynamic>> _statusUpdates = [];
@@ -23,24 +24,8 @@ class StatusPageState extends State<StatusPage> {
   void initState() {
     super.initState();
     if (_demoMode) {
-      _statusUpdates = [
-        {
-          'status_message': 'Fuel delivery request received',
-          'username': 'demo',
-          'updated_at':
-              DateTime.now()
-                  .subtract(const Duration(minutes: 12))
-                  .toIso8601String(),
-        },
-        {
-          'status_message': 'Roadside assistance team assigned',
-          'username': 'demo',
-          'updated_at':
-              DateTime.now()
-                  .subtract(const Duration(minutes: 4))
-                  .toIso8601String(),
-        },
-      ];
+      _statusUpdates = demoStatusUpdates.value;
+      demoStatusUpdates.addListener(_syncDemoUpdates);
       return;
     }
     _setupRealtimeUpdates();
@@ -52,6 +37,13 @@ class StatusPageState extends State<StatusPage> {
       } else {
         timer.cancel();
       }
+    });
+  }
+
+  void _syncDemoUpdates() {
+    if (!mounted) return;
+    setState(() {
+      _statusUpdates = demoStatusUpdates.value;
     });
   }
 
@@ -121,6 +113,7 @@ class StatusPageState extends State<StatusPage> {
 
   @override
   void dispose() {
+    demoStatusUpdates.removeListener(_syncDemoUpdates);
     // Cancel the timer when the widget is disposed
     _refreshTimer?.cancel();
     super.dispose();

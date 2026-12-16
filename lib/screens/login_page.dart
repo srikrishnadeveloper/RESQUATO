@@ -12,10 +12,21 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  static const _demoMode = String.fromEnvironment('RESQUATO_DEMO') == 'true';
+
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_demoMode) {
+      _usernameController.text = 'demo';
+      _passwordController.text = 'demo';
+    }
+  }
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) {
@@ -26,9 +37,31 @@ class _LoginPageState extends State<LoginPage> {
       _isLoading = true;
     });
 
-    final supabase = Supabase.instance.client;
     final username = _usernameController.text.trim();
     final password = _passwordController.text.trim();
+
+    if (_demoMode) {
+      if (username == 'demo' && password == 'demo') {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => const MainNavigation(username: 'demo'),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Demo build: use demo / demo.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      setState(() {
+        _isLoading = false;
+      });
+      return;
+    }
+
+    final supabase = Supabase.instance.client;
 
     try {
       // Query the user_credentials table for username and password validation

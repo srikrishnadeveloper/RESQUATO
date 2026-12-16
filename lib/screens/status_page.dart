@@ -13,6 +13,8 @@ class StatusPage extends StatefulWidget {
 }
 
 class StatusPageState extends State<StatusPage> {
+  static const _demoMode = String.fromEnvironment('RESQUATO_DEMO') == 'true';
+
   final bool _isLoading = false;
   List<Map<String, dynamic>> _statusUpdates = [];
   Timer? _refreshTimer;
@@ -20,6 +22,27 @@ class StatusPageState extends State<StatusPage> {
   @override
   void initState() {
     super.initState();
+    if (_demoMode) {
+      _statusUpdates = [
+        {
+          'status_message': 'Fuel delivery request received',
+          'username': 'demo',
+          'updated_at':
+              DateTime.now()
+                  .subtract(const Duration(minutes: 12))
+                  .toIso8601String(),
+        },
+        {
+          'status_message': 'Roadside assistance team assigned',
+          'username': 'demo',
+          'updated_at':
+              DateTime.now()
+                  .subtract(const Duration(minutes: 4))
+                  .toIso8601String(),
+        },
+      ];
+      return;
+    }
     _setupRealtimeUpdates();
 
     // Set up a periodic timer to refresh every 3 seconds
@@ -71,6 +94,10 @@ class StatusPageState extends State<StatusPage> {
   }
 
   void _logout() async {
+    if (_demoMode) {
+      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+      return;
+    }
     try {
       await Supabase.instance.client.auth
           .signOut(); // Ensure sign-out is awaited

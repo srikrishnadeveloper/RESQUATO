@@ -10,19 +10,26 @@ import 'dart:async';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized(); // Ensure bindings are initialized
-  
-  // TODO: Load Supabase configuration from environment variables or secure storage
+
+  // Load Supabase configuration from compile-time environment variables.
+  // RESQUATO_DEMO is an explicit screenshot/review mode and must never be
+  // enabled for production builds.
+  const demoMode = String.fromEnvironment('RESQUATO_DEMO') == 'true';
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: '');
-  const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
-  
-  if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
-    throw Exception('Supabase configuration is missing. Please set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.');
-  }
-  
-  await Supabase.initialize(
-    url: supabaseUrl,
-    anonKey: supabaseAnonKey,
+  const supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: '',
   );
+
+  if (!demoMode) {
+    if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
+      throw Exception(
+        'Supabase configuration is missing. Please set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.',
+      );
+    }
+
+    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+  }
   runApp(const MyApp());
 }
 
@@ -32,7 +39,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'My Simple App',
+      title: 'RESQUATO',
       home: const LoginPage(), // Start with LoginPage
       routes: {'/login': (context) => const LoginPage()},
     );

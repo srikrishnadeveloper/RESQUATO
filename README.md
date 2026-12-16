@@ -40,6 +40,17 @@ A comprehensive Flutter mobile application that provides on-demand vehicle servi
 - `book_service_requests`: Vehicle service bookings
 - `status_updates`: Real-time status tracking
 
+
+## Screenshot/demo web build
+
+For UI review without a Supabase project, build the explicit demo mode:
+
+```bash
+flutter build web --dart-define=RESQUATO_DEMO=true
+```
+
+The demo build skips Supabase initialization and signs in only with the local `demo / demo` account. It is intended for screenshots and design review; leave `RESQUATO_DEMO` unset for real authentication and data persistence.
+
 ## 🚀 Getting Started
 
 ### Prerequisites

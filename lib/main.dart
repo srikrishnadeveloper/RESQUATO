@@ -6,6 +6,7 @@ import 'package:my_flutter_app/screens/book_service_page.dart'; // Import BookSe
 import 'package:my_flutter_app/screens/chatbot_page.dart'; // Import ChatbotPage
 import 'package:my_flutter_app/screens/status_page.dart'; // Import StatusPage
 import 'package:my_flutter_app/screens/login_page.dart'; // Import LoginPage
+import 'package:my_flutter_app/theme.dart';
 import 'dart:async';
 
 Future<void> main() async {
@@ -40,6 +41,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'RESQUATO',
+      theme: buildResqTheme(),
       home: const LoginPage(), // Start with LoginPage
       routes: {'/login': (context) => const LoginPage()},
     );
@@ -85,8 +87,8 @@ class _MainNavigationState extends State<MainNavigation> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: _onTabTapped,
-        selectedItemColor: Colors.black, // Set selected icon color to black
-        unselectedItemColor: Colors.grey, // Set unselected icon color to gray
+        selectedItemColor: ResqColors.rescue,
+        unselectedItemColor: ResqColors.muted,
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.local_gas_station),
@@ -94,13 +96,10 @@ class _MainNavigationState extends State<MainNavigation> {
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.car_repair),
-            label: 'Road Service',
+            label: 'Roadside',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.book),
-            label: 'Book Service',
-          ),
-          BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'Chatbot'),
+          BottomNavigationBarItem(icon: Icon(Icons.book), label: 'Booking'),
+          BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'Chat'),
           BottomNavigationBarItem(icon: Icon(Icons.info), label: 'Status'),
         ],
       ),

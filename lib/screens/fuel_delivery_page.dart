@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme.dart';
 import 'package:flutter/services.dart'; // Import for input formatters
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart'; // Import geolocator
@@ -252,7 +253,6 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                   decoration: InputDecoration(
                     labelText: 'Location Address',
                     hintText: 'Enter address or fetch coordinates',
-                    border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.location_on_outlined),
                     suffixIcon: IconButton(
                       icon: const Icon(Icons.clear),
@@ -300,10 +300,7 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                     style: TextStyle(color: Colors.white), // White text
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue, // Blue background
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.zero, // Box-like appearance
-                    ),
+                    backgroundColor: ResqColors.rescue, // Rescue accent
                     padding: const EdgeInsets.symmetric(vertical: 12.0),
                     textStyle: const TextStyle(
                       fontSize: 16,
@@ -317,7 +314,6 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                   decoration: const InputDecoration(
                     labelText: 'Custom Message (Optional)',
                     hintText: 'e.g., Vehicle model, specific instructions',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.message_outlined),
                   ),
                   maxLines: 3,
@@ -328,7 +324,6 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                   decoration: const InputDecoration(
                     labelText: 'Fuel Quantity',
                     hintText: 'e.g., 10',
-                    border: OutlineInputBorder(),
                     suffixText: 'liters',
                     prefixIcon: Icon(Icons.local_gas_station_outlined),
                   ),
@@ -389,7 +384,6 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                   decoration: InputDecoration(
                     labelText: 'Estimated Payment Amount',
                     hintText: 'e.g., 50',
-                    border: const OutlineInputBorder(),
                     prefixText:
                         '${Theme.of(context).brightness == Brightness.dark ? "₹" : "₹"} ', // Currency symbol
                     prefixIcon: const Icon(
@@ -418,10 +412,7 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                       icon: const Icon(Icons.send, color: Colors.white),
                       onPressed: _sendRequest,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue, // Blue accent color
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.zero, // No rounded corners
-                        ),
+                        backgroundColor: ResqColors.rescue, // Rescue accent
                         padding: const EdgeInsets.symmetric(vertical: 16.0),
                         textStyle: const TextStyle(
                           fontSize: 16,

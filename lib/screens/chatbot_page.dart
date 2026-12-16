@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter/services.dart'; // Required for HapticFeedback
@@ -161,7 +162,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('ResQAuto Support'),
-        backgroundColor: Colors.blue,
+        backgroundColor: ResqColors.rescue,
       ),
       body: Column(
         children: [
@@ -185,7 +186,7 @@ class _ChatbotPageState extends State<ChatbotPage> {
                     ),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isUser ? Colors.blue : Colors.grey[300],
+                      color: isUser ? ResqColors.rescue : Colors.grey[300],
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(12),
                         topRight: const Radius.circular(12),
@@ -233,7 +234,6 @@ class _ChatbotPageState extends State<ChatbotPage> {
                     controller: _messageController,
                     decoration: const InputDecoration(
                       hintText: 'Ask a question about your car...',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),

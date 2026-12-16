@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -240,7 +241,6 @@ class _BookServicePageState extends State<BookServicePage> {
                   decoration: InputDecoration(
                     labelText: 'Location Address',
                     hintText: 'Enter address or fetch coordinates',
-                    border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.location_on_outlined),
                     suffixIcon: IconButton(
                       icon: const Icon(Icons.clear),
@@ -279,10 +279,7 @@ class _BookServicePageState extends State<BookServicePage> {
                     style: TextStyle(color: Colors.white),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.zero,
-                    ),
+                    backgroundColor: ResqColors.rescue,
                     padding: const EdgeInsets.symmetric(vertical: 12.0),
                   ),
                 ),
@@ -292,7 +289,6 @@ class _BookServicePageState extends State<BookServicePage> {
                   decoration: const InputDecoration(
                     labelText: 'Custom Message (Optional)',
                     hintText: 'e.g., Specific instructions',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.message_outlined),
                   ),
                   maxLines: 3,
@@ -318,10 +314,7 @@ class _BookServicePageState extends State<BookServicePage> {
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue, // Blue background
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.zero, // Box-like appearance
-                    ),
+                    backgroundColor: ResqColors.rescue, // Rescue accent
                     padding: const EdgeInsets.symmetric(vertical: 12.0),
                   ),
                   child: Text(
@@ -340,10 +333,7 @@ class _BookServicePageState extends State<BookServicePage> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(
-                    labelText: 'Time Slot',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Time Slot'),
                   items: const [
                     DropdownMenuItem(
                       value: '9:00 AM - 12:00 PM',
@@ -377,10 +367,7 @@ class _BookServicePageState extends State<BookServicePage> {
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(
-                    labelText: 'Vehicle Type',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Vehicle Type'),
                   items: const [
                     DropdownMenuItem(value: 'Car', child: Text('Car')),
                     DropdownMenuItem(value: 'Bike', child: Text('Bike')),
@@ -407,7 +394,6 @@ class _BookServicePageState extends State<BookServicePage> {
                     decoration: const InputDecoration(
                       labelText: 'Custom Vehicle Type',
                       hintText: 'Enter your vehicle type',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) {
                       if (_selectedVehicleType == 'Custom' &&
@@ -424,7 +410,6 @@ class _BookServicePageState extends State<BookServicePage> {
                   decoration: const InputDecoration(
                     labelText: 'Phone Number',
                     hintText: 'Enter your phone number',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.phone),
                   ),
                   keyboardType: TextInputType.phone,
@@ -442,7 +427,6 @@ class _BookServicePageState extends State<BookServicePage> {
                   decoration: const InputDecoration(
                     labelText: 'Alternate Phone Number (Optional)',
                     hintText: 'Enter an alternate phone number',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.phone),
                   ),
                   keyboardType: TextInputType.phone,
@@ -455,10 +439,7 @@ class _BookServicePageState extends State<BookServicePage> {
                       icon: const Icon(Icons.send, color: Colors.white),
                       onPressed: _sendRequest,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.zero,
-                        ),
+                        backgroundColor: ResqColors.rescue,
                         padding: const EdgeInsets.symmetric(vertical: 16.0),
                       ),
                       label: const Text(

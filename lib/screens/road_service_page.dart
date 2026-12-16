@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -226,7 +227,6 @@ class _RoadServicePageState extends State<RoadServicePage> {
                   decoration: InputDecoration(
                     labelText: 'Location Address',
                     hintText: 'Enter address or fetch coordinates',
-                    border: const OutlineInputBorder(),
                     prefixIcon: const Icon(Icons.location_on_outlined),
                     suffixIcon: IconButton(
                       icon: const Icon(Icons.clear),
@@ -265,10 +265,7 @@ class _RoadServicePageState extends State<RoadServicePage> {
                     style: TextStyle(color: Colors.white),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.zero,
-                    ),
+                    backgroundColor: ResqColors.rescue,
                     padding: const EdgeInsets.symmetric(vertical: 12.0),
                   ),
                 ),
@@ -278,7 +275,6 @@ class _RoadServicePageState extends State<RoadServicePage> {
                   decoration: const InputDecoration(
                     labelText: 'Custom Message (Optional)',
                     hintText: 'e.g., Vehicle model, specific instructions',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.message_outlined),
                   ),
                   maxLines: 3,
@@ -289,7 +285,6 @@ class _RoadServicePageState extends State<RoadServicePage> {
                   decoration: const InputDecoration(
                     labelText: 'Phone Number',
                     hintText: 'Enter your phone number',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.phone),
                   ),
                   keyboardType: TextInputType.phone,
@@ -307,7 +302,6 @@ class _RoadServicePageState extends State<RoadServicePage> {
                   decoration: const InputDecoration(
                     labelText: 'Alternate Phone Number (Optional)',
                     hintText: 'Enter an alternate phone number',
-                    border: OutlineInputBorder(),
                     prefixIcon: Icon(Icons.phone),
                   ),
                   keyboardType: TextInputType.phone,
@@ -320,10 +314,7 @@ class _RoadServicePageState extends State<RoadServicePage> {
                 ),
                 const SizedBox(height: 20),
                 DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(
-                    labelText: 'Vehicle Type',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Vehicle Type'),
                   items: const [
                     DropdownMenuItem(value: 'Car', child: Text('Car')),
                     DropdownMenuItem(value: 'Bike', child: Text('Bike')),
@@ -350,7 +341,6 @@ class _RoadServicePageState extends State<RoadServicePage> {
                     decoration: const InputDecoration(
                       labelText: 'Custom Vehicle Type',
                       hintText: 'Enter your vehicle type',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) {
                       if (_selectedVehicleType == 'Custom' &&
@@ -365,7 +355,6 @@ class _RoadServicePageState extends State<RoadServicePage> {
                 DropdownButtonFormField<String>(
                   decoration: const InputDecoration(
                     labelText: 'Problem Category',
-                    border: OutlineInputBorder(),
                   ),
                   items: const [
                     DropdownMenuItem(
@@ -425,10 +414,7 @@ class _RoadServicePageState extends State<RoadServicePage> {
                       icon: const Icon(Icons.send, color: Colors.white),
                       onPressed: _sendRequest,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.zero,
-                        ),
+                        backgroundColor: ResqColors.rescue,
                         padding: const EdgeInsets.symmetric(vertical: 16.0),
                       ),
                       label: const Text(

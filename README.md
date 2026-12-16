@@ -13,10 +13,10 @@ A comprehensive Flutter mobile application that provides on-demand vehicle servi
 
 ### Key Capabilities
 - **📍 GPS Location Integration**: Automatic location detection and address fetching
-- **👤 User Authentication**: Secure login and registration system
+- **👤 User Authentication**: Login and registration flows with an explicit credential-free demo mode
 - **💾 Real-time Data**: Live status updates using Supabase real-time subscriptions
 - **📱 Cross-platform**: Built with Flutter for iOS and Android
-- **🔒 Secure Backend**: Powered by Supabase for reliable data management
+- **🔒 Supabase Backend**: Real-time data infrastructure, with production credential migration documented below
 
 ## 🏗️ Architecture
 
@@ -24,7 +24,7 @@ A comprehensive Flutter mobile application that provides on-demand vehicle servi
 - **Framework**: Flutter (Dart)
 - **State Management**: StatefulWidget with setState
 - **Navigation**: Bottom Navigation Bar with multiple pages
-- **UI/UX**: Material Design with custom styling
+- **UI/UX**: Material 3 with a custom asphalt-and-rescue-orange visual system
 
 ### Backend & Services
 - **Database**: Supabase (PostgreSQL)
@@ -196,7 +196,7 @@ This is a development version of RESQUATO with the following limitations:
 - Plain text password storage (needs encryption)
 - Missing production-grade error handling
 - Limited user input validation
-- Basic UI design (can be enhanced)
+- Production authentication and authorization migration still pending
 
 ## 🤝 Contributing
 

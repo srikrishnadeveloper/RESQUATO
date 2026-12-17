@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter/services.dart'; // Required for HapticFeedback
 import 'package:my_flutter_app/demo_mode.dart';
+import 'workflow_shell.dart';
 
 class ChatbotPage extends StatefulWidget {
   const ChatbotPage({super.key});
@@ -159,100 +160,128 @@ class _ChatbotPageState extends State<ChatbotPage> {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 760;
+    final conversationHeight =
+        (MediaQuery.sizeOf(context).height - (wide ? 290 : 390))
+            .clamp(280.0, 520.0)
+            .toDouble();
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('ResQAuto Support'),
-        backgroundColor: ResqColors.rescue,
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final message = _messages[index];
-                final isUser = message['sender'] == 'user';
-                final timestamp =
-                    message['timestamp'] is DateTime
-                        ? message['timestamp'] as DateTime
-                        : DateTime.now(); // Fallback to current time if null
-                return Align(
-                  alignment:
-                      isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(
-                      vertical: 6,
-                      horizontal: 10,
-                    ),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isUser ? ResqColors.rescue : Colors.grey[300],
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(12),
-                        topRight: const Radius.circular(12),
-                        bottomLeft:
-                            isUser
-                                ? const Radius.circular(12)
-                                : const Radius.circular(0),
-                        bottomRight:
-                            isUser
-                                ? const Radius.circular(0)
-                                : const Radius.circular(12),
+      body: ResqWorkflowShell(
+        eyebrow: 'rescue assistant',
+        title: 'Vehicle help,\nwithout the wait music.',
+        subtitle:
+            'Ask for triage guidance while the offline demo assistant keeps answers local, deterministic and credential-free.',
+        icon: Icons.chat_bubble_outline,
+        facts: const ['offline demo answers', 'vehicle triage', 'no API key'],
+        child: SizedBox(
+          height: conversationHeight,
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView.builder(
+                  itemCount: _messages.length,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  itemBuilder: (context, index) {
+                    final message = _messages[index];
+                    final isUser = message['sender'] == 'user';
+                    final timestamp =
+                        message['timestamp'] is DateTime
+                            ? message['timestamp'] as DateTime
+                            : DateTime.now();
+                    return Align(
+                      alignment:
+                          isUser ? Alignment.centerRight : Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: wide ? 440 : 310),
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 5),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color:
+                                isUser ? ResqColors.rescue : ResqColors.asphalt,
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(16),
+                              topRight: const Radius.circular(16),
+                              bottomLeft:
+                                  isUser
+                                      ? const Radius.circular(16)
+                                      : Radius.zero,
+                              bottomRight:
+                                  isUser
+                                      ? Radius.zero
+                                      : const Radius.circular(16),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                message['text']!,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  height: 1.35,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${timestamp.hour}:${timestamp.minute.toString().padLeft(2, '0')}',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Color(0xCCFFFFFF),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          message['text']!,
-                          style: TextStyle(
-                            color: isUser ? Colors.white : Colors.black87,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${timestamp.hour}:${timestamp.minute.toString().padLeft(2, '0')}',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: isUser ? Colors.white70 : Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _messageController,
-                    decoration: const InputDecoration(
-                      hintText: 'Ask a question about your car...',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.send),
-                  onPressed: () {
-                    final msg = _messageController.text.trim();
-                    if (msg.isNotEmpty) {
-                      HapticFeedback.heavyImpact(); // Use heavy haptic feedback
-                      _sendMessage(msg);
-                      _messageController.clear();
-                    }
+                    );
                   },
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _messageController,
+                      decoration: const InputDecoration(
+                        hintText: 'Ask about fuel, towing, battery or tyres…',
+                        prefixIcon: Icon(Icons.chat_outlined),
+                      ),
+                      onSubmitted: (msg) {
+                        final clean = msg.trim();
+                        if (clean.isNotEmpty) {
+                          HapticFeedback.heavyImpact();
+                          _sendMessage(clean);
+                          _messageController.clear();
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 48,
+                    width: 48,
+                    child: IconButton.filled(
+                      icon: const Icon(Icons.send, size: 18),
+                      onPressed: () {
+                        final msg = _messageController.text.trim();
+                        if (msg.isNotEmpty) {
+                          HapticFeedback.heavyImpact();
+                          _sendMessage(msg);
+                          _messageController.clear();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

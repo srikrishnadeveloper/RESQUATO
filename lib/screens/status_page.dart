@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart'; // Add this import for date formatting
 import 'dart:async';
 import 'package:my_flutter_app/demo_mode.dart';
+import '../theme.dart';
+import 'workflow_shell.dart';
 
 class StatusPage extends StatefulWidget {
   final String username;
@@ -121,103 +123,175 @@ class StatusPageState extends State<StatusPage> {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 760;
+    final timelineHeight =
+        (MediaQuery.sizeOf(context).height - (wide ? 280 : 360))
+            .clamp(250.0, 510.0)
+            .toDouble();
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Status Page'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.account_circle),
-            onPressed: () {
-              showMenu(
-                context: context,
-                position: const RelativeRect.fromLTRB(1000, 80, 16, 0),
-                items: [
-                  PopupMenuItem(
-                    value: 'username',
-                    child: Text('Username: ${widget.username}'),
-                  ),
-                  const PopupMenuItem(value: 'logout', child: Text('Logout')),
-                ],
-              ).then((value) {
-                if (value == 'logout') {
-                  _logout();
-                }
-              });
-            },
-          ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
+      body: ResqWorkflowShell(
+        eyebrow: 'status trail',
+        title: 'Every rescue update,\none visible timeline.',
+        subtitle:
+            'Follow the latest dispatch messages without calling support or refreshing the whole app.',
+        icon: Icons.info,
+        facts: const ['live updates', 'support line', 'account control'],
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Contact Us',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 18,
+                  backgroundColor: ResqColors.asphalt,
+                  child: Text(
+                    widget.username.isEmpty
+                        ? 'D'
+                        : widget.username[0].toUpperCase(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.username,
+                        style: const TextStyle(
+                          color: ResqColors.ink,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const Text(
+                        'signed-in demo account',
+                        style: TextStyle(
+                          color: ResqColors.muted,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _logout,
+                  icon: const Icon(Icons.logout, size: 16),
+                  label: const Text('logout'),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            const Text('Phone: 8973416296', style: TextStyle(fontSize: 16)),
-            const SizedBox(height: 24),
-            Expanded(
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: ResqColors.asphalt,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.support_agent, color: ResqColors.amber, size: 21),
+                  SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      'Support line · 8973416296',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: timelineHeight,
               child:
                   _isLoading
                       ? const Center(child: CircularProgressIndicator())
                       : _statusUpdates.isEmpty
-                      ? const Center(
-                        child: Text(
-                          'No updates available.',
-                          style: TextStyle(fontSize: 16),
+                      ? Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF7F1E7),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: const Color(0xFFE2D6C5)),
+                        ),
+                        child: const Text(
+                          'No rescue updates yet.',
+                          style: TextStyle(
+                            color: ResqColors.muted,
+                            fontSize: 14,
+                          ),
                         ),
                       )
-                      : ListView.builder(
+                      : ListView.separated(
                         itemCount: _statusUpdates.length,
+                        separatorBuilder:
+                            (context, index) => const SizedBox(height: 10),
                         itemBuilder: (context, index) {
                           final update = _statusUpdates[index];
                           final formattedDate = DateFormat(
                             'yyyy-MM-dd – kk:mm',
                           ).format(DateTime.parse(update['updated_at']));
                           return Container(
-                            margin: const EdgeInsets.symmetric(
-                              vertical: 8.0,
-                              horizontal: 8.0,
-                            ),
-                            padding: const EdgeInsets.all(16.0),
+                            padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              border: Border.all(color: Colors.grey.shade300),
-                              boxShadow: [
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: const Color(0xFFE2D6C5),
+                              ),
+                              boxShadow: const [
                                 BoxShadow(
-                                  color: Colors.grey.shade200,
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
+                                  color: Color(0x12000000),
+                                  blurRadius: 12,
+                                  offset: Offset(0, 5),
                                 ),
                               ],
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  update['status_message'] ?? 'No message',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 9,
+                                      height: 9,
+                                      decoration: const BoxDecoration(
+                                        color: ResqColors.rescue,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        update['status_message'] ??
+                                            'No message',
+                                        style: const TextStyle(
+                                          color: ResqColors.ink,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'By: ${update['username']}',
+                                  '${update['username']} · $formattedDate',
                                   style: const TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'At: $formattedDate',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey,
+                                    color: ResqColors.muted,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],

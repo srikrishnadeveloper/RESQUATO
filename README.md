@@ -23,7 +23,7 @@ A comprehensive Flutter mobile application that provides on-demand vehicle servi
 ### Frontend
 - **Framework**: Flutter (Dart)
 - **State Management**: StatefulWidget with setState
-- **Navigation**: Bottom Navigation Bar with multiple pages
+- **Navigation**: adaptive bottom navigation on compact screens and an extended navigation rail on desktop-width web/tablet layouts
 - **UI/UX**: Material 3 with a custom asphalt-and-rescue-orange visual system
 
 ### Backend & Services
@@ -49,7 +49,7 @@ For UI review without a Supabase project, build the explicit demo mode:
 flutter build web --dart-define=RESQUATO_DEMO=true
 ```
 
-The demo build skips Supabase initialization and signs in only with the local `demo / demo` account. Fuel, road-service and booking submissions are simulated locally, their status updates appear on the status tab, and the support chat uses clearly labeled offline canned answers when no Gemini key is configured. It is intended for screenshots and design review; leave `RESQUATO_DEMO` unset for real authentication and data persistence.
+The demo build skips Supabase initialization and signs in only with the local `demo / demo` account. Fuel, road-service and booking submissions are simulated locally, their status updates appear on the status tab, and the support chat uses clearly labeled offline canned answers when no Gemini key is configured. The post-sign-in workflows use a responsive editorial shell: compact mobile screens keep thumb-reachable bottom navigation, while wider web layouts use a navigation rail plus a bounded two-panel form surface instead of stretched edge-to-edge mobile controls. It is intended for screenshots, workflow review and responsive design review; leave `RESQUATO_DEMO` unset for real authentication and data persistence.
 
 ## 🚀 Getting Started
 

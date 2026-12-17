@@ -82,27 +82,131 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final useRail = width >= 760;
+    final extendedRail = width >= 1080;
+
     return Scaffold(
-      body: _pages[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: _onTabTapped,
-        selectedItemColor: ResqColors.rescue,
-        unselectedItemColor: ResqColors.muted,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.local_gas_station),
-            label: 'Fuel',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.car_repair),
-            label: 'Roadside',
-          ),
-          BottomNavigationBarItem(icon: Icon(Icons.book), label: 'Booking'),
-          BottomNavigationBarItem(icon: Icon(Icons.chat), label: 'Chat'),
-          BottomNavigationBarItem(icon: Icon(Icons.info), label: 'Status'),
+      body: Row(
+        children: [
+          if (useRail) ...[
+            NavigationRail(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: _onTabTapped,
+              extended: extendedRail,
+              minExtendedWidth: 178,
+              backgroundColor: ResqColors.card,
+              selectedIconTheme: const IconThemeData(color: ResqColors.rescue),
+              unselectedIconTheme: const IconThemeData(color: ResqColors.muted),
+              selectedLabelTextStyle: const TextStyle(
+                color: ResqColors.rescue,
+                fontWeight: FontWeight.w800,
+              ),
+              unselectedLabelTextStyle: const TextStyle(
+                color: ResqColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+              leading: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child:
+                    extendedRail
+                        ? const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircleAvatar(
+                              radius: 18,
+                              backgroundColor: ResqColors.rescue,
+                              child: Icon(
+                                Icons.car_repair,
+                                color: Colors.white,
+                                size: 19,
+                              ),
+                            ),
+                            SizedBox(width: 9),
+                            Text(
+                              'RESQUATO',
+                              style: TextStyle(
+                                color: ResqColors.ink,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.1,
+                              ),
+                            ),
+                          ],
+                        )
+                        : const CircleAvatar(
+                          radius: 18,
+                          backgroundColor: ResqColors.rescue,
+                          child: Icon(
+                            Icons.car_repair,
+                            color: Colors.white,
+                            size: 19,
+                          ),
+                        ),
+              ),
+              destinations: const [
+                NavigationRailDestination(
+                  icon: Icon(Icons.local_gas_station_outlined),
+                  selectedIcon: Icon(Icons.local_gas_station),
+                  label: Text('Fuel'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.car_repair_outlined),
+                  selectedIcon: Icon(Icons.car_repair),
+                  label: Text('Roadside'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.book_outlined),
+                  selectedIcon: Icon(Icons.book),
+                  label: Text('Booking'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.chat_bubble_outline),
+                  selectedIcon: Icon(Icons.chat),
+                  label: Text('Chat'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.info_outline),
+                  selectedIcon: Icon(Icons.info),
+                  label: Text('Status'),
+                ),
+              ],
+            ),
+            const VerticalDivider(width: 1, color: Color(0xFFE2D6C5)),
+          ],
+          Expanded(child: _pages[_currentIndex]),
         ],
       ),
+      bottomNavigationBar:
+          useRail
+              ? null
+              : BottomNavigationBar(
+                currentIndex: _currentIndex,
+                onTap: _onTabTapped,
+                selectedItemColor: ResqColors.rescue,
+                unselectedItemColor: ResqColors.muted,
+                items: const [
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.local_gas_station),
+                    label: 'Fuel',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.car_repair),
+                    label: 'Roadside',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.book),
+                    label: 'Booking',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.chat),
+                    label: 'Chat',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Icon(Icons.info),
+                    label: 'Status',
+                  ),
+                ],
+              ),
     );
   }
 }

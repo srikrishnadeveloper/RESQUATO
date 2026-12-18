@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
-import '../theme.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:my_flutter_app/demo_mode.dart';
+import 'package:my_flutter_app/status_service.dart';
 import 'workflow_shell.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RoadServicePage extends StatefulWidget {
   final String username;
+  final VoidCallback? onRequestSubmitted;
 
-  const RoadServicePage({super.key, required this.username});
+  const RoadServicePage({
+    super.key,
+    required this.username,
+    this.onRequestSubmitted,
+  });
 
   @override
   State<RoadServicePage> createState() => _RoadServicePageState();
@@ -21,83 +26,122 @@ class _RoadServicePageState extends State<RoadServicePage> {
   final _formKey = GlobalKey<FormState>();
   final _locationController = TextEditingController();
   final _customMessageController = TextEditingController();
-  final _phoneNumberController = TextEditingController();
-  final _alternateNumberController = TextEditingController();
-  final _customVehicleController = TextEditingController();
+  final _contactNumberController = TextEditingController();
 
   String? _selectedVehicleType;
   String? _selectedProblemCategory;
-  bool _isLoading = false;
-  bool _isCustomVehicleVisible = false;
+  bool _isSubmitting = false;
+  bool _isFetchingLocation = false;
   double? _latitude;
   double? _longitude;
 
   Future<void> _fetchLocation() async {
     setState(() {
-      _isLoading = true;
+      _isFetchingLocation = true;
     });
     try {
-      var status = await Permission.location.request();
+      final status = await Permission.location.request();
+
       if (status.isGranted) {
-        bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        final serviceEnabled = await Geolocator.isLocationServiceEnabled();
         if (!serviceEnabled) {
-          setState(() {
-            _isLoading = false;
-          });
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(
-                "Location services are disabled. Please enable them.",
+              content: const Text(
+                'Location services are disabled. Please enable them.',
               ),
               action: SnackBarAction(
-                label: "Enable",
-                onPressed: () async {
-                  await Geolocator.openLocationSettings();
-                },
+                label: 'Enable',
+                onPressed: Geolocator.openLocationSettings,
               ),
             ),
           );
           return;
         }
 
-        Position position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
+        final position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
         );
-
-        List<Placemark> placemarks = await placemarkFromCoordinates(
+        final placemarks = await placemarkFromCoordinates(
           position.latitude,
           position.longitude,
         );
-        String address =
-            placemarks.isNotEmpty
-                ? "${placemarks.first.name}, ${placemarks.first.street}, ${placemarks.first.locality}, ${placemarks.first.administrativeArea}, ${placemarks.first.country}"
-                : "Address not found";
+        final first = placemarks.isNotEmpty ? placemarks.first : null;
+        final coordinates =
+            '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
+        final addressParts = first == null
+            ? <String>[]
+            : [
+                first.name,
+                first.street,
+                first.locality,
+                first.administrativeArea,
+                first.country,
+              ].whereType<String>().where((part) => part.trim().isNotEmpty).toList();
+        final address = addressParts.isEmpty ? coordinates : addressParts.join(', ');
 
+        if (!mounted) return;
         setState(() {
           _latitude = position.latitude;
           _longitude = position.longitude;
           _locationController.text = address;
         });
-      } else {
-        setState(() {
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Location permission denied.")));
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Location permission denied. Enter the nearest landmark instead.',
+            ),
+          ),
+        );
       }
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Failed to fetch location: $e")));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to fetch location: $error')),
+        );
+      }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isFetchingLocation = false;
+        });
+      }
     }
+  }
+
+  Future<void> _moveToStatus() async {
+    await Future.delayed(const Duration(milliseconds: 650));
+    if (mounted) {
+      widget.onRequestSubmitted?.call();
+    }
+  }
+
+  void _resetForm() {
+    _formKey.currentState?.reset();
+    _locationController.clear();
+    _customMessageController.clear();
+    _contactNumberController.clear();
+    setState(() {
+      _selectedVehicleType = null;
+      _selectedProblemCategory = null;
+      _latitude = null;
+      _longitude = null;
+    });
+  }
+
+  String? _validatePhone(String? value) {
+    final clean = value?.trim() ?? '';
+    if (clean.isEmpty) return 'Enter a contact number';
+    if (!RegExp(r'^[0-9+\-\s()]+$').hasMatch(clean)) {
+      return 'Use digits, spaces, + or - only';
+    }
+    final digits = clean.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 7 || digits.length > 15) {
+      return 'Enter a plausible phone number';
+    }
+    return null;
   }
 
   Future<void> _sendRequest() async {
@@ -106,95 +150,78 @@ class _RoadServicePageState extends State<RoadServicePage> {
     }
 
     setState(() {
-      _isLoading = true;
+      _isSubmitting = true;
     });
+
+    final location = _locationController.text.trim();
+    final contactDigits = _contactNumberController.text.replaceAll(RegExp(r'\D'), '');
+    final contactEnding = contactDigits.length >= 4
+        ? 'contact ••${contactDigits.substring(contactDigits.length - 4)}'
+        : 'contact shared';
+    final statusMessage =
+        'Roadside assistance received · ${_selectedVehicleType!} · ${_selectedProblemCategory!} · $contactEnding · $location';
 
     if (kResquatoDemoMode) {
       await Future.delayed(const Duration(milliseconds: 650));
-      if (mounted) {
-        recordDemoStatus('Road service request received');
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Demo road service request submitted successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _formKey.currentState?.reset();
-        _locationController.clear();
-        _customMessageController.clear();
-        _phoneNumberController.clear();
-        _alternateNumberController.clear();
-        _customVehicleController.clear();
-        setState(() {
-          _selectedVehicleType = null;
-          _selectedProblemCategory = null;
-          _latitude = null;
-          _longitude = null;
-          _isCustomVehicleVisible = false;
-          _isLoading = false;
-        });
-      }
+      if (!mounted) return;
+      recordDemoStatus(statusMessage, serviceType: 'roadside');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demo roadside request recorded — opening status.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _resetForm();
+      setState(() => _isSubmitting = false);
+      await _moveToStatus();
       return;
     }
 
     final supabase = Supabase.instance.client;
 
     try {
-      await supabase.from('road_service_requests').insert({
+      await supabase.from('roadside_requests').insert({
         'username': widget.username,
-        'location_text': _locationController.text,
+        'location_text': location,
         'latitude': _latitude,
         'longitude': _longitude,
-        'custom_message':
-            _customMessageController.text.isEmpty
-                ? null
-                : _customMessageController.text,
-        'phone_number': _phoneNumberController.text,
-        'alternate_number':
-            _alternateNumberController.text.isEmpty
-                ? null
-                : _alternateNumberController.text,
-        'vehicle_type':
-            _selectedVehicleType == 'Custom'
-                ? _customVehicleController.text
-                : _selectedVehicleType,
+        'custom_message': _customMessageController.text.trim().isEmpty
+            ? null
+            : _customMessageController.text.trim(),
+        'vehicle_type': _selectedVehicleType,
         'problem_category': _selectedProblemCategory,
+        'contact_number': _contactNumberController.text.trim(),
       });
+      await recordProductionStatus(
+        supabase: supabase,
+        username: widget.username,
+        serviceType: 'roadside',
+        message: statusMessage,
+      );
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Road service request submitted successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _formKey.currentState?.reset();
-        _locationController.clear();
-        _customMessageController.clear();
-        _phoneNumberController.clear();
-        _alternateNumberController.clear();
-        _customVehicleController.clear();
-        setState(() {
-          _selectedVehicleType = null;
-          _selectedProblemCategory = null;
-          _latitude = null;
-          _longitude = null;
-          _isCustomVehicleVisible = false;
-        });
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Roadside request submitted — opening status.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _resetForm();
+      setState(() => _isSubmitting = false);
+      await _moveToStatus();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to submit request: ${error.toString()}'),
+            content: Text('Failed to submit request: $error'),
             backgroundColor: Colors.red,
           ),
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && _isSubmitting) {
         setState(() {
-          _isLoading = false;
+          _isSubmitting = false;
         });
       }
     }
@@ -204,229 +231,192 @@ class _RoadServicePageState extends State<RoadServicePage> {
   void dispose() {
     _locationController.dispose();
     _customMessageController.dispose();
-    _phoneNumberController.dispose();
-    _alternateNumberController.dispose();
-    _customVehicleController.dispose();
+    _contactNumberController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final summaryListenable = Listenable.merge([
+      _locationController,
+      _customMessageController,
+      _contactNumberController,
+    ]);
+
     return Scaffold(
       body: ResqWorkflowShell(
-        eyebrow: 'roadside dispatch',
-        title: 'Breakdown help\nwith the right context.',
+        eyebrow: 'roadside assistance',
+        title: 'Get the right help to this vehicle.',
         subtitle:
-            'Capture the vehicle, fault category, contact route and exact location before a technician is assigned.',
+            'Identify the vehicle and problem first so the responder arrives with the right equipment.',
         icon: Icons.car_repair,
-        facts: const ['vehicle-aware', 'contact backup', 'fault categories'],
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _locationController,
-                decoration: InputDecoration(
-                  labelText: 'Location Address',
-                  hintText: 'Enter address or fetch coordinates',
-                  prefixIcon: const Icon(Icons.location_on_outlined),
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      _locationController.clear();
-                      setState(() {
-                        _latitude = null;
-                        _longitude = null;
-                      });
-                    },
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter or fetch your location';
-                  }
-                  return null;
-                },
+              const ResqSafetyNotice(
+                message:
+                    'If you are in immediate danger, move away from traffic and contact local emergency services first.',
               ),
-              const SizedBox(height: 8),
-              ElevatedButton.icon(
-                onPressed: _isLoading ? null : _fetchLocation,
-                icon:
-                    _isLoading
-                        ? const SizedBox(
-                          width: 20,
-                          height: 20,
+              const SizedBox(height: 16),
+              ResqFormSection(
+                title: 'Where is the vehicle?',
+                description: 'Use live location when safe, or type the nearest visible landmark.',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _locationController,
+                      decoration: InputDecoration(
+                        labelText: 'Location or nearest landmark',
+                        hintText: 'Example: service lane near shell petrol bunk',
+                        prefixIcon: const Icon(Icons.location_on_outlined),
+                      ),
+                      validator: (value) {
+                        final clean = value?.trim() ?? '';
+                        if (clean.isEmpty) {
+                          return 'Enter or fetch the vehicle location';
+                        }
+                        if (clean.length < 6) {
+                          return 'Add a clearer landmark or address';
+                        }
+                        return null;
+                      },
+                      minLines: 1,
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 9),
+                    OutlinedButton.icon(
+                      onPressed: _isSubmitting || _isFetchingLocation ? null : _fetchLocation,
+                      icon: _isFetchingLocation
+                          ? const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location, size: 18),
+                      label: Text(
+                        _isFetchingLocation ? 'Fetching location' : 'Use current location',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              ResqFormSection(
+                title: 'What vehicle and problem is it?',
+                description: 'These two choices decide what equipment the responder brings.',
+                child: Column(
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedVehicleType,
+                      decoration: const InputDecoration(
+                        labelText: 'Vehicle type',
+                        prefixIcon: Icon(Icons.directions_car_outlined),
+                      ),
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(value: 'Car', child: Text('Car')),
+                        DropdownMenuItem(value: 'Bike', child: Text('Bike')),
+                        DropdownMenuItem(value: 'Truck', child: Text('Truck')),
+                        DropdownMenuItem(value: 'Other', child: Text('Other')),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedVehicleType = value;
+                        });
+                      },
+                      validator: (value) => value == null ? 'Select vehicle type' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedProblemCategory,
+                      decoration: const InputDecoration(
+                        labelText: 'Problem category',
+                        prefixIcon: Icon(Icons.report_problem_outlined),
+                      ),
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(value: 'Flat Tire', child: Text('Flat tire')),
+                        DropdownMenuItem(value: 'Dead Battery', child: Text('Dead battery')),
+                        DropdownMenuItem(value: 'Engine Issue', child: Text('Engine issue')),
+                        DropdownMenuItem(value: 'Lockout', child: Text('Lockout')),
+                        DropdownMenuItem(value: 'Towing', child: Text('Towing')),
+                        DropdownMenuItem(value: 'Other', child: Text('Other')),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedProblemCategory = value;
+                        });
+                      },
+                      validator: (value) => value == null ? 'Select problem category' : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              ResqFormSection(
+                title: 'How should the responder coordinate?',
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: _contactNumberController,
+                      decoration: const InputDecoration(
+                        labelText: 'Contact number',
+                        hintText: 'Example: +91 98765 43210',
+                        prefixIcon: Icon(Icons.phone_outlined),
+                      ),
+                      keyboardType: TextInputType.phone,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s()]+')),
+                      ],
+                      validator: _validatePhone,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _customMessageController,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes for the responder (optional)',
+                        hintText: 'Warning lights, whether the vehicle starts, access constraints',
+                        prefixIcon: Icon(Icons.message_outlined),
+                      ),
+                      maxLines: 3,
+                      maxLength: 180,
+                      buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              ResqReviewSummary(
+                listenable: summaryListenable,
+                entriesBuilder: () => [
+                  MapEntry('Location', _locationController.text.trim()),
+                  MapEntry('Vehicle', _selectedVehicleType ?? ''),
+                  MapEntry('Problem', _selectedProblemCategory ?? ''),
+                  MapEntry('Contact', _contactNumberController.text.trim()),
+                  MapEntry('Notes', _customMessageController.text.trim()),
+                ],
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2,
+                            strokeWidth: 2.2,
                             color: Colors.white,
                           ),
                         )
-                        : const Icon(Icons.my_location, color: Colors.white),
-                label: const Text(
-                  'Fetch Current Location',
-                  style: TextStyle(color: Colors.white),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: ResqColors.rescue,
-                  padding: const EdgeInsets.symmetric(vertical: 12.0),
+                      : const Icon(Icons.send, color: Colors.white, size: 19),
+                  onPressed: _isSubmitting || _isFetchingLocation ? null : _sendRequest,
+                  label: Text(_isSubmitting ? 'Sending roadside request' : 'Send roadside request'),
                 ),
               ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _customMessageController,
-                decoration: const InputDecoration(
-                  labelText: 'Custom Message (Optional)',
-                  hintText: 'e.g., Vehicle model, specific instructions',
-                  prefixIcon: Icon(Icons.message_outlined),
-                ),
-                maxLines: 3,
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _phoneNumberController,
-                decoration: const InputDecoration(
-                  labelText: 'Phone Number',
-                  hintText: 'Enter your phone number',
-                  prefixIcon: Icon(Icons.phone),
-                ),
-                keyboardType: TextInputType.phone,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter your phone number';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _alternateNumberController,
-                decoration: const InputDecoration(
-                  labelText: 'Alternate Phone Number (Optional)',
-                  hintText: 'Enter an alternate phone number',
-                  prefixIcon: Icon(Icons.phone),
-                ),
-                keyboardType: TextInputType.phone,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Vehicle Type:',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 20),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Vehicle Type'),
-                items: const [
-                  DropdownMenuItem(value: 'Car', child: Text('Car')),
-                  DropdownMenuItem(value: 'Bike', child: Text('Bike')),
-                  DropdownMenuItem(value: 'Custom', child: Text('Custom')),
-                ],
-                value: _selectedVehicleType,
-                onChanged: (value) {
-                  setState(() {
-                    _selectedVehicleType = value;
-                    _isCustomVehicleVisible = value == 'Custom';
-                  });
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please select a vehicle type';
-                  }
-                  return null;
-                },
-              ),
-              if (_isCustomVehicleVisible) ...[
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _customVehicleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Custom Vehicle Type',
-                    hintText: 'Enter your vehicle type',
-                  ),
-                  validator: (value) {
-                    if (_selectedVehicleType == 'Custom' &&
-                        (value == null || value.isEmpty)) {
-                      return 'Please enter your custom vehicle type';
-                    }
-                    return null;
-                  },
-                ),
-              ],
-              const SizedBox(height: 20),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: 'Problem Category',
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'Flat Tire',
-                    child: Text('Flat Tire'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Engine Issue',
-                    child: Text('Engine Issue'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Battery Problem',
-                    child: Text('Battery Problem'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Brake Failure',
-                    child: Text('Brake Failure'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Fuel Issue',
-                    child: Text('Fuel Issue'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Overheating',
-                    child: Text('Overheating'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Transmission Issue',
-                    child: Text('Transmission Issue'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Suspension Problem',
-                    child: Text('Suspension Problem'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'Electrical Issue',
-                    child: Text('Electrical Issue'),
-                  ),
-                  DropdownMenuItem(value: 'Other', child: Text('Other')),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    _selectedProblemCategory = value;
-                  });
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please select a problem category';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-              _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : ElevatedButton.icon(
-                    icon: const Icon(Icons.send, color: Colors.white),
-                    onPressed: _sendRequest,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: ResqColors.rescue,
-                      padding: const EdgeInsets.symmetric(vertical: 16.0),
-                    ),
-                    label: const Text(
-                      'Send Request',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-              const SizedBox(height: 4),
             ],
           ),
         ),

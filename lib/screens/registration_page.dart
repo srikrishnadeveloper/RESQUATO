@@ -167,8 +167,15 @@ class _RegistrationPageState extends State<RegistrationPage> {
                               ),
                               autofillHints: const [AutofillHints.username],
                               validator: (value) {
-                                if (value == null || value.isEmpty) {
+                                final clean = value?.trim() ?? '';
+                                if (clean.isEmpty) {
                                   return 'Please enter a username';
+                                }
+                                if (clean.length < 3) {
+                                  return 'Username must be at least 3 characters';
+                                }
+                                if (RegExp(r'\s').hasMatch(clean)) {
+                                  return 'Username cannot contain spaces';
                                 }
                                 return null;
                               },

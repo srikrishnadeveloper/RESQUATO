@@ -4,6 +4,7 @@ import 'package:my_flutter_app/screens/book_service_page.dart';
 import 'package:my_flutter_app/screens/fuel_delivery_page.dart';
 import 'package:my_flutter_app/screens/login_page.dart';
 import 'package:my_flutter_app/screens/registration_page.dart';
+import 'package:my_flutter_app/screens/road_service_page.dart';
 
 void main() {
   testWidgets('login page renders the authentication form', (
@@ -12,8 +13,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: LoginPage()));
 
     expect(find.text('RESQUATO'), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Sign in'), findsWidgets);
     expect(find.text('Username'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
     expect(find.text("Don't have an account? Register"), findsOneWidget);
@@ -31,37 +31,52 @@ void main() {
     expect(find.text('Register'), findsOneWidget);
   });
 
-  testWidgets('fuel delivery requires a fuel type before submission', (
+  testWidgets('fuel delivery validates fuel type inline before submission', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
       const MaterialApp(home: FuelDeliveryPage(username: 'demo')),
     );
 
-    await tester.enterText(
-      find.byType(TextFormField).at(0),
-      'RS Puram, Coimbatore',
-    );
-    await tester.enterText(find.byType(TextFormField).at(2), '10');
-    await tester.enterText(find.byType(TextFormField).at(3), '500');
-    await tester.ensureVisible(find.text('Send Request'));
-    await tester.tap(find.text('Send Request'));
+    await tester.ensureVisible(find.text('Send fuel request'));
+    await tester.tap(find.text('Send fuel request'));
     await tester.pump();
 
-    expect(find.text('Please select a fuel type.'), findsOneWidget);
+    expect(find.text('Select petrol or diesel'), findsOneWidget);
   });
 
-  testWidgets('book service requires a preferred date before submission', (
+  testWidgets('roadside assistance rejects an implausible contact number', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(home: BookServicePage(username: 'demo')),
+      const MaterialApp(home: RoadServicePage(username: 'demo')),
     );
 
-    await tester.ensureVisible(find.text('Send Request'));
-    await tester.tap(find.text('Send Request'));
+    await tester.ensureVisible(find.byType(TextFormField).first);
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Service lane near shell petrol bunk',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), '1');
+    await tester.ensureVisible(find.text('Send roadside request'));
+    await tester.tap(find.text('Send roadside request'));
     await tester.pump();
 
-    expect(find.text('Please select a preferred date.'), findsOneWidget);
+    expect(find.text('Enter a plausible phone number'), findsOneWidget);
   });
+
+  testWidgets(
+    'book service validates preferred date inline before submission',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: BookServicePage(username: 'demo')),
+      );
+
+      await tester.ensureVisible(find.text('Send booking request'));
+      await tester.tap(find.text('Send booking request'));
+      await tester.pump();
+
+      expect(find.text('Choose a preferred date'), findsOneWidget);
+    },
+  );
 }

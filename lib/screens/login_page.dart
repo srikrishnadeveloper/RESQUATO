@@ -57,9 +57,11 @@ class _LoginPageState extends State<LoginPage> {
           ),
         );
       }
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
       return;
     }
 
@@ -133,40 +135,50 @@ class _LoginPageState extends State<LoginPage> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 680;
-              final compact = constraints.maxHeight < 520;
-              final hero = _HeroPanel(compact: wide && compact);
+              final compact =
+                  constraints.maxHeight < 520 || constraints.maxWidth < 680;
+              final hero = _HeroPanel(compact: compact);
               final form = Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 430),
-                  child: _buildSignInCard(),
+                  child: _buildSignInCard(compact: compact),
                 ),
               );
+              final verticalPadding = compact ? 8.0 : 24.0;
+              final minimumContentHeight =
+                  (constraints.maxHeight - verticalPadding * 2)
+                      .clamp(0.0, double.infinity)
+                      .toDouble();
 
               return SingleChildScrollView(
                 padding: EdgeInsets.symmetric(
                   horizontal: wide ? 22 : 18,
-                  vertical: compact ? 12 : 24,
+                  vertical: verticalPadding,
                 ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 980),
-                    child:
-                        wide
-                            ? Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(flex: 5, child: hero),
-                                const SizedBox(width: 18),
-                                Expanded(flex: 6, child: form),
-                              ],
-                            )
-                            : Column(
-                              children: [
-                                hero,
-                                const SizedBox(height: 18),
-                                form,
-                              ],
-                            ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: minimumContentHeight),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 980),
+                      child:
+                          wide
+                              ? Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(flex: 5, child: hero),
+                                  const SizedBox(width: 18),
+                                  Expanded(flex: 6, child: form),
+                                ],
+                              )
+                              : Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  hero,
+                                  const SizedBox(height: 18),
+                                  form,
+                                ],
+                              ),
+                    ),
                   ),
                 ),
               );
@@ -177,9 +189,9 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildSignInCard() {
+  Widget _buildSignInCard({required bool compact}) {
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: EdgeInsets.all(compact ? 16 : 22),
       decoration: BoxDecoration(
         color: ResqColors.card,
         borderRadius: BorderRadius.circular(28),
@@ -198,16 +210,16 @@ class _LoginPageState extends State<LoginPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               'Sign in',
               style: TextStyle(
                 color: ResqColors.ink,
-                fontSize: 25,
+                fontSize: compact ? 22 : 25,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.5,
               ),
             ),
-            const SizedBox(height: 5),
+            SizedBox(height: compact ? 4 : 5),
             const Text(
               'Dispatch fuel, roadside help and service bookings from one account.',
               style: TextStyle(
@@ -217,11 +229,11 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
             if (_demoMode) ...[
-              const SizedBox(height: 14),
+              SizedBox(height: compact ? 10 : 14),
               Container(
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                   horizontal: 12,
-                  vertical: 9,
+                  vertical: compact ? 7 : 9,
                 ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFF3D7),
@@ -250,7 +262,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
             ],
-            const SizedBox(height: 18),
+            SizedBox(height: compact ? 12 : 18),
             TextFormField(
               controller: _usernameController,
               decoration: const InputDecoration(
@@ -265,7 +277,7 @@ class _LoginPageState extends State<LoginPage> {
                 return null;
               },
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: compact ? 10 : 14),
             TextFormField(
               controller: _passwordController,
               decoration: InputDecoration(
@@ -294,9 +306,9 @@ class _LoginPageState extends State<LoginPage> {
                 return null;
               },
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: compact ? 12 : 20),
             SizedBox(
-              height: 50,
+              height: compact ? 44 : 50,
               child: ElevatedButton.icon(
                 onPressed: _isLoading ? null : _login,
                 icon:
@@ -310,10 +322,17 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         )
                         : const Icon(Icons.arrow_forward, size: 19),
-                label: Text(_isLoading ? 'Checking credentials' : 'Login'),
+                label: Text(_isLoading ? 'Checking credentials' : 'Sign in'),
               ),
             ),
             TextButton(
+              style:
+                  compact
+                      ? TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                      )
+                      : null,
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(

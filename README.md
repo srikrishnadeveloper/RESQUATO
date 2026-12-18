@@ -49,7 +49,7 @@ For UI review without a Supabase project, build the explicit demo mode:
 flutter build web --dart-define=RESQUATO_DEMO=true
 ```
 
-The demo build skips Supabase initialization and signs in only with the local `demo / demo` account. Fuel, road-service and booking submissions are simulated locally, their status updates appear on the status tab, and the support chat uses clearly labeled offline canned answers when no Gemini key is configured. The post-sign-in workflows use a responsive editorial shell: compact mobile screens keep thumb-reachable bottom navigation, while wider web layouts use a navigation rail plus a bounded two-panel form surface instead of stretched edge-to-edge mobile controls. It is intended for screenshots, workflow review and responsive design review; leave `RESQUATO_DEMO` unset for real authentication and data persistence.
+The demo build skips Supabase initialization and signs in only with the local `demo / demo` account. Fuel, road-service and booking submissions are simulated locally, detailed status updates appear on the status tab, and the support chat uses clearly labeled offline guidance when no Gemini key is configured. The post-sign-in workflows use a compact guided roadside-intake shell: location/service/contact details are grouped, setup actions are secondary, final dispatch actions are primary, and submissions move the user toward the status trail. It is intended for screenshots, workflow review and responsive design review; leave `RESQUATO_DEMO` unset for real authentication and data persistence.
 
 ## 🚀 Getting Started
 
@@ -112,7 +112,7 @@ CREATE TABLE fuel_requests (
 );
 
 -- Road service requests table
-CREATE TABLE road_service_requests (
+CREATE TABLE roadside_requests (
   id SERIAL PRIMARY KEY,
   username TEXT NOT NULL,
   location_text TEXT,
@@ -121,24 +121,22 @@ CREATE TABLE road_service_requests (
   vehicle_type TEXT,
   problem_category TEXT,
   custom_message TEXT,
-  phone_number TEXT,
-  alternate_number TEXT,
+  contact_number TEXT,
   created_at TIMESTAMP DEFAULT NOW()
 );
 
 -- Book service requests table
-CREATE TABLE book_service_requests (
+CREATE TABLE service_bookings (
   id SERIAL PRIMARY KEY,
   username TEXT NOT NULL,
   location_text TEXT,
   latitude DOUBLE PRECISION,
   longitude DOUBLE PRECISION,
   vehicle_type TEXT,
-  preferred_date TIMESTAMP,
+  preferred_date DATE,
   preferred_time_slot TEXT,
   custom_message TEXT,
-  phone_number TEXT,
-  alternate_number TEXT,
+  contact_number TEXT,
   created_at TIMESTAMP DEFAULT NOW()
 );
 
@@ -148,7 +146,7 @@ CREATE TABLE status_updates (
   username TEXT NOT NULL,
   service_type TEXT,
   status TEXT,
-  message TEXT,
+  status_message TEXT,
   updated_at TIMESTAMP DEFAULT NOW()
 );
 ```
@@ -185,9 +183,9 @@ dependencies:
 
 ⚠️ **Important Security Notes**:
 - Passwords are currently stored in plain text (development only)
-- Environment variables should be used for API keys
+- Environment variables should be used for API keys, but a compile-time `GOOGLE_API_KEY` is still visible to web clients; production Gemini access should move behind a server-side proxy
 - Implement proper authentication for production
-- Add input validation and sanitization
+- Input validation and sanitization are partially implemented and should be enforced server-side as well
 - Use HTTPS for all communications
 
 ## 🚧 Development Status
@@ -195,7 +193,6 @@ dependencies:
 This is a development version of RESQUATO with the following limitations:
 - Plain text password storage (needs encryption)
 - Missing production-grade error handling
-- Limited user input validation
 - Production authentication and authorization migration still pending
 
 ## 🤝 Contributing

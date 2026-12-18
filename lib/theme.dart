@@ -65,8 +65,20 @@ ThemeData buildResqTheme() {
         textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
       ),
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: ResqColors.asphalt,
+        minimumSize: const Size(88, 44),
+        side: const BorderSide(color: Color(0xFFD5C8B4)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+      ),
+    ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(foregroundColor: ResqColors.asphalt),
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: ResqColors.rescue,
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: ResqColors.card,

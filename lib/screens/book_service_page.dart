@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
-import '../theme.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:my_flutter_app/demo_mode.dart';
+import 'package:my_flutter_app/status_service.dart';
 import 'workflow_shell.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class BookServicePage extends StatefulWidget {
   final String username;
+  final VoidCallback? onRequestSubmitted;
 
-  const BookServicePage({super.key, required this.username});
+  const BookServicePage({
+    super.key,
+    required this.username,
+    this.onRequestSubmitted,
+  });
 
   @override
   State<BookServicePage> createState() => _BookServicePageState();
@@ -21,194 +27,224 @@ class _BookServicePageState extends State<BookServicePage> {
   final _formKey = GlobalKey<FormState>();
   final _locationController = TextEditingController();
   final _customMessageController = TextEditingController();
-  final _customVehicleController = TextEditingController();
-  final _phoneNumberController = TextEditingController();
-  final _alternateNumberController = TextEditingController();
+  final _contactNumberController = TextEditingController();
 
   String? _selectedVehicleType;
+  String? _selectedServiceType;
   String? _selectedTimeSlot;
   DateTime? _selectedDate;
-  bool _isLoading = false;
-  bool _isCustomVehicleVisible = false;
+  bool _isSubmitting = false;
+  bool _isFetchingLocation = false;
   double? _latitude;
   double? _longitude;
 
   Future<void> _fetchLocation() async {
     setState(() {
-      _isLoading = true;
+      _isFetchingLocation = true;
     });
     try {
-      var status = await Permission.location.request();
+      final status = await Permission.location.request();
+
       if (status.isGranted) {
-        bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        final serviceEnabled = await Geolocator.isLocationServiceEnabled();
         if (!serviceEnabled) {
-          setState(() {
-            _isLoading = false;
-          });
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(
-                "Location services are disabled. Please enable them.",
+              content: const Text(
+                'Location services are disabled. Please enable them.',
               ),
               action: SnackBarAction(
-                label: "Enable",
-                onPressed: () async {
-                  await Geolocator.openLocationSettings();
-                },
+                label: 'Enable',
+                onPressed: Geolocator.openLocationSettings,
               ),
             ),
           );
           return;
         }
 
-        Position position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
+        final position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
         );
-
-        List<Placemark> placemarks = await placemarkFromCoordinates(
+        final placemarks = await placemarkFromCoordinates(
           position.latitude,
           position.longitude,
         );
-        String address =
-            placemarks.isNotEmpty
-                ? "${placemarks.first.name}, ${placemarks.first.street}, ${placemarks.first.locality}, ${placemarks.first.administrativeArea}, ${placemarks.first.country}"
-                : "Address not found";
+        final first = placemarks.isNotEmpty ? placemarks.first : null;
+        final coordinates =
+            '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
+        final addressParts = first == null
+            ? <String>[]
+            : [
+                first.name,
+                first.street,
+                first.locality,
+                first.administrativeArea,
+                first.country,
+              ].whereType<String>().where((part) => part.trim().isNotEmpty).toList();
+        final address = addressParts.isEmpty ? coordinates : addressParts.join(', ');
 
+        if (!mounted) return;
         setState(() {
           _latitude = position.latitude;
           _longitude = position.longitude;
           _locationController.text = address;
         });
-      } else {
-        setState(() {
-          _isLoading = false;
-        });
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Location permission denied.")));
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Location permission denied. Enter the nearest landmark instead.',
+            ),
+          ),
+        );
       }
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Failed to fetch location: $e")));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to fetch location: $error')),
+        );
+      }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isFetchingLocation = false;
+        });
+      }
     }
   }
 
-  Future<void> _sendRequest() async {
-    if (_selectedDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a preferred date.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
+  Future<void> _pickDate(FormFieldState<DateTime> field) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate ?? today,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 90)),
+    );
+    if (picked != null) {
+      setState(() {
+        _selectedDate = picked;
+      });
+      field.didChange(picked);
     }
+  }
 
+  Future<void> _moveToStatus() async {
+    await Future.delayed(const Duration(milliseconds: 650));
+    if (mounted) {
+      widget.onRequestSubmitted?.call();
+    }
+  }
+
+  void _resetForm() {
+    _formKey.currentState?.reset();
+    _locationController.clear();
+    _customMessageController.clear();
+    _contactNumberController.clear();
+    setState(() {
+      _selectedVehicleType = null;
+      _selectedServiceType = null;
+      _selectedTimeSlot = null;
+      _selectedDate = null;
+      _latitude = null;
+      _longitude = null;
+    });
+  }
+
+  String? _validatePhone(String? value) {
+    final clean = value?.trim() ?? '';
+    if (clean.isEmpty) return 'Enter a contact number';
+    if (!RegExp(r'^[0-9+\-\s()]+$').hasMatch(clean)) {
+      return 'Use digits, spaces, + or - only';
+    }
+    final digits = clean.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 7 || digits.length > 15) {
+      return 'Enter a plausible phone number';
+    }
+    return null;
+  }
+
+  Future<void> _bookService() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
     setState(() {
-      _isLoading = true;
+      _isSubmitting = true;
     });
+
+    final location = _locationController.text.trim();
+    final notes = _customMessageController.text.trim();
+    final dateLabel = DateFormat('d MMM yyyy').format(_selectedDate!);
+    final structuredMessage = StringBuffer('Service type: $_selectedServiceType');
+    if (notes.isNotEmpty) {
+      structuredMessage.write('\nNotes: $notes');
+    }
+    final statusMessage =
+        'Service booking received · $_selectedServiceType · $dateLabel · $_selectedTimeSlot · $_selectedVehicleType · $location';
 
     if (kResquatoDemoMode) {
       await Future.delayed(const Duration(milliseconds: 650));
-      if (mounted) {
-        recordDemoStatus('Service booking request received');
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Demo service request submitted successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _formKey.currentState?.reset();
-        _locationController.clear();
-        _customMessageController.clear();
-        _customVehicleController.clear();
-        _phoneNumberController.clear();
-        _alternateNumberController.clear();
-        setState(() {
-          _selectedVehicleType = null;
-          _selectedTimeSlot = null;
-          _selectedDate = null;
-          _latitude = null;
-          _longitude = null;
-          _isCustomVehicleVisible = false;
-          _isLoading = false;
-        });
-      }
+      if (!mounted) return;
+      recordDemoStatus(statusMessage, serviceType: 'booking');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demo service booking recorded — opening status.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _resetForm();
+      setState(() => _isSubmitting = false);
+      await _moveToStatus();
       return;
     }
 
     final supabase = Supabase.instance.client;
 
     try {
-      await supabase.from('book_service_requests').insert({
+      await supabase.from('service_bookings').insert({
         'username': widget.username,
-        'location_text': _locationController.text,
+        'location_text': location,
         'latitude': _latitude,
         'longitude': _longitude,
-        'custom_message':
-            _customMessageController.text.isEmpty
-                ? null
-                : _customMessageController.text,
-        'phone_number': _phoneNumberController.text,
-        'alternate_number':
-            _alternateNumberController.text.isEmpty
-                ? null
-                : _alternateNumberController.text,
-        'vehicle_type':
-            _selectedVehicleType == 'Custom'
-                ? _customVehicleController.text
-                : _selectedVehicleType,
-        'preferred_date': _selectedDate?.toIso8601String(),
+        'custom_message': structuredMessage.toString(),
+        'vehicle_type': _selectedVehicleType,
+        'preferred_date': DateFormat('yyyy-MM-dd').format(_selectedDate!),
         'preferred_time_slot': _selectedTimeSlot,
+        'contact_number': _contactNumberController.text.trim(),
       });
+      await recordProductionStatus(
+        supabase: supabase,
+        username: widget.username,
+        serviceType: 'booking',
+        message: statusMessage,
+      );
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Service request submitted successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _formKey.currentState?.reset();
-        _locationController.clear();
-        _customMessageController.clear();
-        _customVehicleController.clear();
-        _phoneNumberController.clear();
-        _alternateNumberController.clear();
-        setState(() {
-          _selectedVehicleType = null;
-          _selectedTimeSlot = null;
-          _selectedDate = null;
-          _latitude = null;
-          _longitude = null;
-          _isCustomVehicleVisible = false;
-        });
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Service booking submitted — opening status.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _resetForm();
+      setState(() => _isSubmitting = false);
+      await _moveToStatus();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to submit request: ${error.toString()}'),
+            content: Text('Failed to book service: $error'),
             backgroundColor: Colors.red,
           ),
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && _isSubmitting) {
         setState(() {
-          _isLoading = false;
+          _isSubmitting = false;
         });
       }
     }
@@ -218,240 +254,260 @@ class _BookServicePageState extends State<BookServicePage> {
   void dispose() {
     _locationController.dispose();
     _customMessageController.dispose();
-    _customVehicleController.dispose();
-    _phoneNumberController.dispose();
-    _alternateNumberController.dispose();
+    _contactNumberController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final summaryListenable = Listenable.merge([
+      _locationController,
+      _customMessageController,
+      _contactNumberController,
+    ]);
+
     return Scaffold(
       body: ResqWorkflowShell(
-        eyebrow: 'scheduled service',
-        title: 'Book the bay\nbefore the breakdown.',
+        eyebrow: 'service booking',
+        title: 'Book the right service window.',
         subtitle:
-            'Choose the service window, vehicle type, location and contact route in one clean booking flow.',
+            'Choose the service, vehicle, time and pickup location before sending the booking request.',
         icon: Icons.book_online,
-        facts: const ['date window', 'vehicle profile', 'contact route'],
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _locationController,
-                decoration: InputDecoration(
-                  labelText: 'Location Address',
-                  hintText: 'Enter address or fetch coordinates',
-                  prefixIcon: const Icon(Icons.location_on_outlined),
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      _locationController.clear();
-                      setState(() {
-                        _latitude = null;
-                        _longitude = null;
-                      });
-                    },
-                  ),
+              ResqFormSection(
+                title: 'What service does the vehicle need?',
+                child: Column(
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedServiceType,
+                      decoration: const InputDecoration(
+                        labelText: 'Service type',
+                        prefixIcon: Icon(Icons.build_circle_outlined),
+                      ),
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(value: 'General checkup', child: Text('General checkup')),
+                        DropdownMenuItem(value: 'Brake inspection', child: Text('Brake inspection')),
+                        DropdownMenuItem(value: 'Battery service', child: Text('Battery service')),
+                        DropdownMenuItem(value: 'Oil and fluids', child: Text('Oil and fluids')),
+                        DropdownMenuItem(value: 'Tyre service', child: Text('Tyre service')),
+                        DropdownMenuItem(value: 'Other repair', child: Text('Other repair')),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedServiceType = value;
+                        });
+                      },
+                      validator: (value) => value == null ? 'Select service type' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedVehicleType,
+                      decoration: const InputDecoration(
+                        labelText: 'Vehicle type',
+                        prefixIcon: Icon(Icons.directions_car_outlined),
+                      ),
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(value: 'Car', child: Text('Car')),
+                        DropdownMenuItem(value: 'Bike', child: Text('Bike')),
+                        DropdownMenuItem(value: 'Truck', child: Text('Truck')),
+                        DropdownMenuItem(value: 'Other', child: Text('Other')),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedVehicleType = value;
+                        });
+                      },
+                      validator: (value) => value == null ? 'Select vehicle type' : null,
+                    ),
+                  ],
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter or fetch your location';
-                  }
-                  return null;
-                },
               ),
-              const SizedBox(height: 8),
-              ElevatedButton.icon(
-                onPressed: _isLoading ? null : _fetchLocation,
-                icon:
-                    _isLoading
-                        ? const SizedBox(
-                          width: 20,
-                          height: 20,
+              const SizedBox(height: 20),
+              ResqFormSection(
+                title: 'When should the service happen?',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FormField<DateTime>(
+                      validator: (_) => _selectedDate == null ? 'Choose a preferred date' : null,
+                      builder: (field) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _isSubmitting ? null : () => _pickDate(field),
+                              icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                              label: Text(
+                                _selectedDate == null
+                                    ? 'Choose preferred date'
+                                    : DateFormat('EEE, d MMM yyyy').format(_selectedDate!),
+                              ),
+                            ),
+                            if (field.hasError)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 7, left: 4),
+                                child: Text(
+                                  field.errorText!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: _selectedTimeSlot,
+                      decoration: const InputDecoration(
+                        labelText: 'Preferred time slot',
+                        prefixIcon: Icon(Icons.schedule_outlined),
+                      ),
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(
+                          value: '9:00 AM - 12:00 PM',
+                          child: Text('9:00 AM – 12:00 PM'),
+                        ),
+                        DropdownMenuItem(
+                          value: '12:00 PM - 3:00 PM',
+                          child: Text('12:00 PM – 3:00 PM'),
+                        ),
+                        DropdownMenuItem(
+                          value: '3:00 PM - 6:00 PM',
+                          child: Text('3:00 PM – 6:00 PM'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedTimeSlot = value;
+                        });
+                      },
+                      validator: (value) => value == null ? 'Select time slot' : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              ResqFormSection(
+                title: 'Where should the service team come?',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _locationController,
+                      decoration: InputDecoration(
+                        labelText: 'Service location or nearest landmark',
+                        hintText: 'Example: home, office parking, nearest service lane',
+                        prefixIcon: const Icon(Icons.location_on_outlined),
+                      ),
+                      validator: (value) {
+                        final clean = value?.trim() ?? '';
+                        if (clean.isEmpty) {
+                          return 'Enter or fetch the service location';
+                        }
+                        if (clean.length < 6) {
+                          return 'Add a clearer landmark or address';
+                        }
+                        return null;
+                      },
+                      minLines: 1,
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 9),
+                    OutlinedButton.icon(
+                      onPressed: _isSubmitting || _isFetchingLocation ? null : _fetchLocation,
+                      icon: _isFetchingLocation
+                          ? const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location, size: 18),
+                      label: Text(
+                        _isFetchingLocation ? 'Fetching location' : 'Use current location',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              ResqFormSection(
+                title: 'How should the service team coordinate?',
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: _contactNumberController,
+                      decoration: const InputDecoration(
+                        labelText: 'Contact number',
+                        hintText: 'Example: +91 98765 43210',
+                        prefixIcon: Icon(Icons.phone_outlined),
+                      ),
+                      keyboardType: TextInputType.phone,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s()]+')),
+                      ],
+                      validator: _validatePhone,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _customMessageController,
+                      decoration: const InputDecoration(
+                        labelText: 'Notes for the service team (optional)',
+                        hintText: 'Vehicle model, symptoms, parking or access instructions',
+                        prefixIcon: Icon(Icons.message_outlined),
+                      ),
+                      maxLines: 3,
+                      maxLength: 180,
+                      buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              ResqReviewSummary(
+                listenable: summaryListenable,
+                entriesBuilder: () => [
+                  MapEntry('Service', _selectedServiceType ?? ''),
+                  MapEntry('Vehicle', _selectedVehicleType ?? ''),
+                  MapEntry(
+                    'Schedule',
+                    [
+                      if (_selectedDate != null) DateFormat('d MMM').format(_selectedDate!),
+                      if (_selectedTimeSlot != null) _selectedTimeSlot!,
+                    ].join(' · '),
+                  ),
+                  MapEntry('Location', _locationController.text.trim()),
+                  MapEntry('Contact', _contactNumberController.text.trim()),
+                  MapEntry('Notes', _customMessageController.text.trim()),
+                ],
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2,
+                            strokeWidth: 2.2,
                             color: Colors.white,
                           ),
                         )
-                        : const Icon(Icons.my_location, color: Colors.white),
-                label: const Text(
-                  'Fetch Current Location',
-                  style: TextStyle(color: Colors.white),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: ResqColors.rescue,
-                  padding: const EdgeInsets.symmetric(vertical: 12.0),
+                      : const Icon(Icons.event_available_outlined, color: Colors.white, size: 19),
+                  onPressed: _isSubmitting || _isFetchingLocation ? null : _bookService,
+                  label: Text(_isSubmitting ? 'Sending booking request' : 'Send booking request'),
                 ),
               ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _customMessageController,
-                decoration: const InputDecoration(
-                  labelText: 'Custom Message (Optional)',
-                  hintText: 'e.g., Specific instructions',
-                  prefixIcon: Icon(Icons.message_outlined),
-                ),
-                maxLines: 3,
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Preferred Date:',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: () async {
-                  DateTime? pickedDate = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime.now(),
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 90)),
-                  );
-                  if (pickedDate != null) {
-                    setState(() {
-                      _selectedDate = pickedDate;
-                    });
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: ResqColors.rescue, // Rescue accent
-                  padding: const EdgeInsets.symmetric(vertical: 12.0),
-                ),
-                child: Text(
-                  _selectedDate == null
-                      ? 'Select Date'
-                      : 'Selected Date: ${_selectedDate!.toLocal()}'.split(
-                        ' ',
-                      )[0],
-                  style: const TextStyle(color: Colors.white), // White text
-                ),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Preferred Time Slot:',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Time Slot'),
-                items: const [
-                  DropdownMenuItem(
-                    value: '9:00 AM - 12:00 PM',
-                    child: Text('9:00 AM - 12:00 PM'),
-                  ),
-                  DropdownMenuItem(
-                    value: '12:00 PM - 3:00 PM',
-                    child: Text('12:00 PM - 3:00 PM'),
-                  ),
-                  DropdownMenuItem(
-                    value: '3:00 PM - 6:00 PM',
-                    child: Text('3:00 PM - 6:00 PM'),
-                  ),
-                ],
-                onChanged: (value) {
-                  setState(() {
-                    _selectedTimeSlot = value;
-                  });
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please select a time slot';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Vehicle Type:',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Vehicle Type'),
-                items: const [
-                  DropdownMenuItem(value: 'Car', child: Text('Car')),
-                  DropdownMenuItem(value: 'Bike', child: Text('Bike')),
-                  DropdownMenuItem(value: 'Custom', child: Text('Custom')),
-                ],
-                value: _selectedVehicleType,
-                onChanged: (value) {
-                  setState(() {
-                    _selectedVehicleType = value;
-                    _isCustomVehicleVisible = value == 'Custom';
-                  });
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please select a vehicle type';
-                  }
-                  return null;
-                },
-              ),
-              if (_isCustomVehicleVisible) ...[
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _customVehicleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Custom Vehicle Type',
-                    hintText: 'Enter your vehicle type',
-                  ),
-                  validator: (value) {
-                    if (_selectedVehicleType == 'Custom' &&
-                        (value == null || value.isEmpty)) {
-                      return 'Please enter your custom vehicle type';
-                    }
-                    return null;
-                  },
-                ),
-              ],
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _phoneNumberController,
-                decoration: const InputDecoration(
-                  labelText: 'Phone Number',
-                  hintText: 'Enter your phone number',
-                  prefixIcon: Icon(Icons.phone),
-                ),
-                keyboardType: TextInputType.phone,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter your phone number';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _alternateNumberController,
-                decoration: const InputDecoration(
-                  labelText: 'Alternate Phone Number (Optional)',
-                  hintText: 'Enter an alternate phone number',
-                  prefixIcon: Icon(Icons.phone),
-                ),
-                keyboardType: TextInputType.phone,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              ),
-              const SizedBox(height: 24),
-              _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : ElevatedButton.icon(
-                    icon: const Icon(Icons.send, color: Colors.white),
-                    onPressed: _sendRequest,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: ResqColors.rescue,
-                      padding: const EdgeInsets.symmetric(vertical: 16.0),
-                    ),
-                    label: const Text(
-                      'Send Request',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-              const SizedBox(height: 4),
             ],
           ),
         ),

@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
-import 'package:flutter/services.dart'; // Import for input formatters
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:geolocator/geolocator.dart'; // Import geolocator
-import 'package:permission_handler/permission_handler.dart'; // Import permission handler
-import 'package:geocoding/geocoding.dart'; // Import geocoding package
+import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:my_flutter_app/demo_mode.dart';
+import 'package:my_flutter_app/status_service.dart';
 import 'workflow_shell.dart';
 
 class FuelDeliveryPage extends StatefulWidget {
-  final dynamic username; // Accept dynamic username
+  final String username;
+  final VoidCallback? onRequestSubmitted;
 
-  const FuelDeliveryPage({super.key, required this.username});
+  const FuelDeliveryPage({
+    super.key,
+    required this.username,
+    this.onRequestSubmitted,
+  });
 
   @override
   State<FuelDeliveryPage> createState() => _FuelDeliveryPageState();
@@ -25,83 +31,118 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
   final _paymentAmountController = TextEditingController();
 
   String? _selectedFuelType;
-  bool _isLoading = false;
+  bool _isSubmitting = false;
+  bool _isFetchingLocation = false;
+  bool _showPaymentEstimate = false;
   double? _latitude;
   double? _longitude;
 
+  static final _decimalFormatter = FilteringTextInputFormatter.allow(
+    RegExp(r'^\d*\.?\d{0,2}$'),
+  );
+
   Future<void> _fetchLocation() async {
     setState(() {
-      _isLoading = true; // Show loader while fetching location
+      _isFetchingLocation = true;
     });
     try {
-      // Check and request location permissions
-      var status = await Permission.location.request();
+      final status = await Permission.location.request();
 
       if (status.isGranted) {
-        bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        final serviceEnabled = await Geolocator.isLocationServiceEnabled();
         if (!serviceEnabled) {
-          setState(() {
-            _isLoading = false;
-          });
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(
-                "Location services are disabled. Please enable them.",
+              content: const Text(
+                'Location services are disabled. Please enable them.',
               ),
               action: SnackBarAction(
-                label: "Enable",
-                onPressed: () async {
-                  await Geolocator.openLocationSettings();
-                },
+                label: 'Enable',
+                onPressed: Geolocator.openLocationSettings,
               ),
             ),
           );
           return;
         }
 
-        Position position = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
+        final position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
         );
 
-        // Fetch address using reverse geocoding
-        List<Placemark> placemarks = await placemarkFromCoordinates(
+        final placemarks = await placemarkFromCoordinates(
           position.latitude,
           position.longitude,
         );
-        String address =
-            placemarks.isNotEmpty
-                ? "${placemarks.first.name}, ${placemarks.first.street}, ${placemarks.first.locality}, ${placemarks.first.administrativeArea}, ${placemarks.first.country}"
-                : "Address not found";
+        final first = placemarks.isNotEmpty ? placemarks.first : null;
+        final coordinates =
+            '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
+        final addressParts = first == null
+            ? <String>[]
+            : [
+                first.name,
+                first.street,
+                first.locality,
+                first.administrativeArea,
+                first.country,
+              ].whereType<String>().where((part) => part.trim().isNotEmpty).toList();
+        final address = addressParts.isEmpty ? coordinates : addressParts.join(', ');
 
+        if (!mounted) return;
         setState(() {
           _latitude = position.latitude;
           _longitude = position.longitude;
-          _locationController.text = address; // Display full address
+          _locationController.text = address;
         });
-      } else if (status.isDenied || status.isPermanentlyDenied) {
-        setState(() {
-          _isLoading = false;
-        });
+      } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          const SnackBar(
             content: Text(
-              "Location permission denied. Please allow location access.",
+              'Location permission denied. Enter the nearest landmark instead.',
             ),
           ),
         );
       }
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-      });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Failed to fetch location: $e")));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to fetch location: $error')),
+        );
+      }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isFetchingLocation = false;
+        });
+      }
     }
+  }
+
+  String _formatNumber(double value) {
+    return value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+  }
+
+  Future<void> _moveToStatus() async {
+    await Future.delayed(const Duration(milliseconds: 650));
+    if (mounted) {
+      widget.onRequestSubmitted?.call();
+    }
+  }
+
+  void _resetForm() {
+    _formKey.currentState?.reset();
+    _locationController.clear();
+    _customMessageController.clear();
+    _fuelQuantityController.clear();
+    _paymentAmountController.clear();
+    setState(() {
+      _selectedFuelType = null;
+      _showPaymentEstimate = false;
+      _latitude = null;
+      _longitude = null;
+    });
   }
 
   Future<void> _sendRequest() async {
@@ -109,68 +150,48 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
       return;
     }
 
-    // Fuel type is selected with radio controls, so it is validated here
-    // rather than by the form itself.
     if (_selectedFuelType == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a fuel type.'),
-          backgroundColor: Colors.red,
-        ),
-      );
       return;
     }
 
     setState(() {
-      _isLoading = true;
+      _isSubmitting = true;
     });
 
-    final fuelQuantity = double.tryParse(_fuelQuantityController.text);
-    final paymentAmount = double.tryParse(_paymentAmountController.text);
+    final location = _locationController.text.trim();
+    final fuelQuantity = double.tryParse(_fuelQuantityController.text.trim());
+    final paymentText = _paymentAmountController.text.trim();
+    final paymentAmount = paymentText.isEmpty ? null : double.tryParse(paymentText);
 
-    if (fuelQuantity == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid fuel quantity.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      setState(() => _isLoading = false);
+    if (fuelQuantity == null || fuelQuantity <= 0) {
+      setState(() => _isSubmitting = false);
       return;
     }
-    if (paymentAmount == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid payment amount.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      setState(() => _isLoading = false);
+    if (paymentText.isNotEmpty && (paymentAmount == null || paymentAmount <= 0)) {
+      setState(() => _isSubmitting = false);
       return;
     }
+
+    final quantityLabel = '${_formatNumber(fuelQuantity)} L';
+    final paymentLabel = paymentAmount == null
+        ? 'provider confirms price'
+        : '₹${_formatNumber(paymentAmount)} estimate';
+    final statusMessage =
+        'Fuel delivery received · ${_selectedFuelType!} · $quantityLabel · $paymentLabel · $location';
 
     if (kResquatoDemoMode) {
       await Future.delayed(const Duration(milliseconds: 650));
-      if (mounted) {
-        recordDemoStatus('Fuel delivery request received');
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Demo fuel request submitted successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _formKey.currentState?.reset();
-        _locationController.clear();
-        _customMessageController.clear();
-        _fuelQuantityController.clear();
-        _paymentAmountController.clear();
-        setState(() {
-          _selectedFuelType = null;
-          _latitude = null;
-          _longitude = null;
-          _isLoading = false;
-        });
-      }
+      if (!mounted) return;
+      recordDemoStatus(statusMessage, serviceType: 'fuel');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Demo fuel request recorded — opening status.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _resetForm();
+      setState(() => _isSubmitting = false);
+      await _moveToStatus();
       return;
     }
 
@@ -179,52 +200,61 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
     try {
       await supabase.from('fuel_requests').insert({
         'username': widget.username,
-        'location_text': _locationController.text, // Send location text
-        'latitude': _latitude, // Send latitude
-        'longitude': _longitude, // Send longitude
-        'custom_message':
-            _customMessageController.text.isEmpty
-                ? null
-                : _customMessageController.text,
+        'location_text': location,
+        'latitude': _latitude,
+        'longitude': _longitude,
+        'custom_message': _customMessageController.text.trim().isEmpty
+            ? null
+            : _customMessageController.text.trim(),
         'fuel_quantity': fuelQuantity,
         'fuel_type': _selectedFuelType,
         'payment_amount': paymentAmount,
       });
+      await recordProductionStatus(
+        supabase: supabase,
+        username: widget.username,
+        serviceType: 'fuel',
+        message: statusMessage,
+      );
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Fuel request submitted successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _formKey.currentState?.reset();
-        _locationController.clear();
-        _customMessageController.clear();
-        _fuelQuantityController.clear();
-        _paymentAmountController.clear();
-        setState(() {
-          _selectedFuelType = null;
-          _latitude = null;
-          _longitude = null;
-        });
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Fuel request submitted — opening status.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _resetForm();
+      setState(() => _isSubmitting = false);
+      await _moveToStatus();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to submit request: ${error.toString()}'),
+            content: Text('Failed to submit request: $error'),
             backgroundColor: Colors.red,
           ),
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && _isSubmitting) {
         setState(() {
-          _isLoading = false;
+          _isSubmitting = false;
         });
       }
     }
+  }
+
+  String? _validatePositiveDecimal(String? value, String label, {bool required = true}) {
+    final clean = value?.trim() ?? '';
+    if (clean.isEmpty) {
+      return required ? 'Enter $label' : null;
+    }
+    final parsed = double.tryParse(clean);
+    if (parsed == null || parsed <= 0) {
+      return 'Enter a valid $label';
+    }
+    return null;
   }
 
   @override
@@ -238,200 +268,278 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final summaryListenable = Listenable.merge([
+      _locationController,
+      _customMessageController,
+      _fuelQuantityController,
+      _paymentAmountController,
+    ]);
+
     return Scaffold(
       body: ResqWorkflowShell(
         eyebrow: 'fuel dispatch',
-        title: 'Fuel rescue,\nwithout the guesswork.',
+        title: 'Send fuel to the right location.',
         subtitle:
-            'Send the exact location, quantity, fuel type and payment estimate in one dispatch pass.',
+            'Confirm where the vehicle is, how much fuel is needed, and what the responder should know before dispatch.',
         icon: Icons.local_gas_station,
-        facts: const ['live location', 'quantity checked', 'direct dispatch'],
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _locationController,
-                decoration: InputDecoration(
-                  labelText: 'Location Address',
-                  hintText: 'Enter address or fetch coordinates',
-                  prefixIcon: const Icon(Icons.location_on_outlined),
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      _locationController.clear();
-                      setState(() {
-                        _latitude = null;
-                        _longitude = null;
-                      });
-                    },
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: 8.0,
-                    horizontal: 12.0,
-                  ), // Adjust padding
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter or fetch your location';
-                  }
-                  return null;
-                },
-                minLines: 1,
-                maxLines: 1, // Reduce maxLines to minimize height
+              const ResqSafetyNotice(
+                message:
+                    'If the vehicle is in a dangerous position, move to safety before completing the request.',
               ),
-              const SizedBox(height: 8),
-              ElevatedButton.icon(
-                onPressed:
-                    _isLoading
-                        ? null
-                        : _fetchLocation, // Disable button when loading
-                icon:
-                    _isLoading && _locationController.text.isEmpty
-                        ? const SizedBox(
-                          width: 20,
-                          height: 20,
+              const SizedBox(height: 16),
+              ResqFormSection(
+                title: 'Where should the fuel reach?',
+                description: 'Use live location when safe, or type the nearest landmark clearly.',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _locationController,
+                      decoration: InputDecoration(
+                        labelText: 'Location or nearest landmark',
+                        hintText: 'Example: NH-48 near Hosur toll gate',
+                        prefixIcon: const Icon(Icons.location_on_outlined),
+                      ),
+                      validator: (value) {
+                        final clean = value?.trim() ?? '';
+                        if (clean.isEmpty) {
+                          return 'Enter or fetch the vehicle location';
+                        }
+                        if (clean.length < 6) {
+                          return 'Add a clearer landmark or address';
+                        }
+                        return null;
+                      },
+                      minLines: 1,
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 9),
+                    OutlinedButton.icon(
+                      onPressed: _isSubmitting || _isFetchingLocation ? null : _fetchLocation,
+                      icon: _isFetchingLocation
+                          ? const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.my_location, size: 18),
+                      label: Text(
+                        _isFetchingLocation ? 'Fetching location' : 'Use current location',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              ResqFormSection(
+                title: 'What fuel does the vehicle need?',
+                description: 'Choose the fuel type first, then enter the quantity in litres.',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FormField<String>(
+                      validator: (_) => _selectedFuelType == null
+                          ? 'Select petrol or diesel'
+                          : null,
+                      builder: (field) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                for (final type in const ['Petrol', 'Diesel'])
+                                  Expanded(
+                                    child: Padding(
+                                      padding: EdgeInsets.only(
+                                        right: type == 'Petrol' ? 6 : 0,
+                                        left: type == 'Diesel' ? 6 : 0,
+                                      ),
+                                      child: _FuelChoice(
+                                        label: type,
+                                        selected: _selectedFuelType == type,
+                                        onTap: () {
+                                          setState(() {
+                                            _selectedFuelType = type;
+                                          });
+                                          field.didChange(type);
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (field.hasError)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 7, left: 4),
+                                child: Text(
+                                  field.errorText!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _fuelQuantityController,
+                      decoration: const InputDecoration(
+                        labelText: 'Fuel quantity',
+                        hintText: 'Example: 5 or 5.5',
+                        suffixText: 'litres',
+                        prefixIcon: Icon(Icons.local_gas_station_outlined),
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [_decimalFormatter],
+                      validator: (value) => _validatePositiveDecimal(value, 'a fuel quantity'),
+                    ),
+                    const SizedBox(height: 12),
+                    if (!_showPaymentEstimate)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => setState(() => _showPaymentEstimate = true),
+                          icon: const Icon(Icons.currency_rupee_outlined, size: 17),
+                          label: const Text('Add payment estimate (optional)'),
+                        ),
+                      )
+                    else
+                      TextFormField(
+                        controller: _paymentAmountController,
+                        decoration: const InputDecoration(
+                          labelText: 'Estimated payment (optional)',
+                          hintText: 'Provider confirms final price',
+                          prefixText: '₹ ',
+                          prefixIcon: Icon(Icons.currency_rupee_outlined),
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [_decimalFormatter],
+                        validator: (value) => _validatePositiveDecimal(
+                          value,
+                          'payment estimate',
+                          required: false,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              ResqFormSection(
+                title: 'What should the responder know?',
+                child: TextFormField(
+                  controller: _customMessageController,
+                  decoration: const InputDecoration(
+                    labelText: 'Notes for the responder (optional)',
+                    hintText: 'Vehicle model, exact side of road, access instructions',
+                    prefixIcon: Icon(Icons.message_outlined),
+                  ),
+                  minLines: 2,
+                  maxLines: 3,
+                  maxLength: 180,
+                  buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ResqReviewSummary(
+                listenable: summaryListenable,
+                entriesBuilder: () => [
+                  MapEntry('Location', _locationController.text.trim()),
+                  MapEntry('Fuel', [
+                    if (_selectedFuelType != null) _selectedFuelType!,
+                    if (_fuelQuantityController.text.trim().isNotEmpty)
+                      '${_fuelQuantityController.text.trim()} L',
+                  ].join(' · ')),
+                  MapEntry('Payment', _paymentAmountController.text.trim().isEmpty
+                      ? ''
+                      : '₹${_paymentAmountController.text.trim()} estimate'),
+                  MapEntry('Notes', _customMessageController.text.trim()),
+                ],
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2,
+                            strokeWidth: 2.2,
                             color: Colors.white,
                           ),
                         )
-                        : const Icon(Icons.my_location, color: Colors.white),
-                label: const Text(
-                  'Fetch Current Location',
-                  style: TextStyle(color: Colors.white), // White text
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: ResqColors.rescue, // Rescue accent
-                  padding: const EdgeInsets.symmetric(vertical: 12.0),
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                      : const Icon(Icons.send, color: Colors.white, size: 19),
+                  onPressed: _isSubmitting || _isFetchingLocation ? null : _sendRequest,
+                  label: Text(_isSubmitting ? 'Sending fuel request' : 'Send fuel request'),
                 ),
               ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _customMessageController,
-                decoration: const InputDecoration(
-                  labelText: 'Custom Message (Optional)',
-                  hintText: 'e.g., Vehicle model, specific instructions',
-                  prefixIcon: Icon(Icons.message_outlined),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FuelChoice extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FuelChoice({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label fuel',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          height: 48,
+          decoration: BoxDecoration(
+            color: selected ? ResqColors.rescue : Colors.white,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: selected ? ResqColors.rescue : const Color(0xFFD5C8B4),
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? Icons.check_circle : Icons.local_gas_station_outlined,
+                size: 17,
+                color: selected ? Colors.white : ResqColors.asphalt,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? Colors.white : ResqColors.ink,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
                 ),
-                maxLines: 3,
               ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _fuelQuantityController,
-                decoration: const InputDecoration(
-                  labelText: 'Fuel Quantity',
-                  hintText: 'e.g., 10',
-                  suffixText: 'liters',
-                  prefixIcon: Icon(Icons.local_gas_station_outlined),
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly, // Allow only digits
-                ],
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter fuel quantity';
-                  }
-                  final n = int.tryParse(value);
-                  if (n == null || n <= 0) {
-                    return 'Please enter a valid quantity (e.g., 1, 5, 10)';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Fuel Type:',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Expanded(
-                    child: RadioListTile<String>(
-                      title: const Text('Petrol'),
-                      value: 'Petrol',
-                      groupValue: _selectedFuelType,
-                      onChanged: (value) {
-                        setState(() {
-                          _selectedFuelType = value;
-                        });
-                      },
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                  Expanded(
-                    child: RadioListTile<String>(
-                      title: const Text('Diesel'),
-                      value: 'Diesel',
-                      groupValue: _selectedFuelType,
-                      onChanged: (value) {
-                        setState(() {
-                          _selectedFuelType = value;
-                        });
-                      },
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _paymentAmountController,
-                decoration: InputDecoration(
-                  labelText: 'Estimated Payment Amount',
-                  hintText: 'e.g., 50',
-                  prefixText:
-                      '${Theme.of(context).brightness == Brightness.dark ? "₹" : "₹"} ', // Currency symbol
-                  prefixIcon: const Icon(
-                    Icons.currency_rupee_outlined,
-                  ), // Or Icons.attach_money
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly, // Allow only digits
-                ],
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter payment amount';
-                  }
-                  final n = int.tryParse(value);
-                  if (n == null || n <= 0) {
-                    return 'Please enter a valid amount (e.g., 10, 50, 100)';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-              _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : ElevatedButton.icon(
-                    icon: const Icon(Icons.send, color: Colors.white),
-                    onPressed: _sendRequest,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: ResqColors.rescue, // Rescue accent
-                      padding: const EdgeInsets.symmetric(vertical: 16.0),
-                      textStyle: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white, // Set text color to white
-                      ),
-                    ),
-                    label: const Text(
-                      'Send Request',
-                      style: TextStyle(
-                        color: Colors.white,
-                      ), // Ensure text is white
-                    ),
-                  ),
-              const SizedBox(height: 4),
             ],
           ),
         ),

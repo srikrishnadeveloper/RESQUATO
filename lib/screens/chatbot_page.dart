@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'package:flutter/services.dart'; // Required for HapticFeedback
+import 'package:flutter/services.dart';
 import 'package:my_flutter_app/demo_mode.dart';
 import 'workflow_shell.dart';
 
@@ -17,170 +17,186 @@ class _ChatbotPageState extends State<ChatbotPage> {
   static const _demoMode = kResquatoDemoMode;
 
   final TextEditingController _messageController = TextEditingController();
-  final List<Map<String, dynamic>> _messages = []; // Add timestamp to messages
-  // TODO: Load API key from environment variables or secure storage
+  final ScrollController _scrollController = ScrollController();
+  final List<Map<String, dynamic>> _messages = [];
   final String _apiKey = const String.fromEnvironment(
     'GOOGLE_API_KEY',
     defaultValue: '',
   );
-  final String _model =
-      'gemini-1.5-flash'; // You can change to gemini-2.0-pro if you enable that
-  Future<void> _sendMessage(String message) async {
-    // Check if API key is available
-    if (_apiKey.isEmpty && !_demoMode) {
-      setState(() {
-        _messages.add({
-          'sender': 'bot',
-          'text':
-              '❌ API key not configured. Please contact the app administrator.',
-          'timestamp': DateTime.now(),
-        });
-      });
-      return;
+  final String _model = 'gemini-1.5-flash';
+  bool _isResponding = false;
+
+  static const _quickPrompts = [
+    'My battery is dead',
+    'I need fuel',
+    'I need a tow',
+  ];
+
+  String _offlineAnswer(String message) {
+    final lower = message.toLowerCase();
+    if (lower.contains('fuel') ||
+        lower.contains('petrol') ||
+        lower.contains('diesel')) {
+      return 'Offline guidance: share your fuel type, quantity and exact landmark in Fuel Delivery. Keep the vehicle parked safely, switch on hazard lights if traffic is nearby, and avoid ignition sources while waiting.';
     }
-
-    if (_demoMode) {
-      final timestamp = DateTime.now();
-      setState(() {
-        _messages.add({
-          'sender': 'user',
-          'text': message,
-          'timestamp': timestamp,
-        });
-      });
-
-      await Future.delayed(const Duration(milliseconds: 550));
-      final lower = message.toLowerCase();
-      final botText =
-          lower.contains('fuel') ||
-                  lower.contains('petrol') ||
-                  lower.contains('diesel')
-              ? 'Demo response: share your fuel type, quantity and exact location in the Fuel Delivery tab. Keep the vehicle parked safely and avoid ignition sources while waiting.'
-              : lower.contains('tow') ||
-                  lower.contains('breakdown') ||
-                  lower.contains('battery') ||
-                  lower.contains('tyre') ||
-                  lower.contains('tire')
-              ? 'Demo response: move to a safe shoulder if possible, switch on hazard lights, then use Road Service with your vehicle type and problem category so the assistance team has the right equipment.'
-              : 'Demo response: describe the vehicle symptoms, warning lights and whether the vehicle still starts. For a real deployment, ResQAuto connects this chat to Gemini; this review build intentionally uses offline canned answers.';
-
-      setState(() {
-        _messages.add({
-          'sender': 'bot',
-          'text': botText,
-          'timestamp': DateTime.now(),
-        });
-      });
-      return;
+    if (lower.contains('tow') ||
+        lower.contains('breakdown') ||
+        lower.contains('battery') ||
+        lower.contains('tyre') ||
+        lower.contains('tire')) {
+      return 'Offline guidance: move to a safe shoulder if possible, switch on hazard lights, then use Roadside with the correct vehicle type and problem category so the assistance team brings the right equipment.';
     }
+    if (lower.contains('service') ||
+        lower.contains('brake') ||
+        lower.contains('oil')) {
+      return 'Offline guidance: use Booking for non-emergency service. Choose the service type, time window and access location; use Roadside instead if the vehicle is unsafe to drive.';
+    }
+    return 'Offline guidance: describe the vehicle symptoms, warning lights and whether the vehicle still starts. If the vehicle is in a dangerous position, prioritize safety before completing a digital request.';
+  }
 
-    final timestamp = DateTime.now();
+  void _scrollToLatest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  void _addMessage(String sender, String text) {
     setState(() {
       _messages.add({
-        'sender': 'user',
-        'text': message,
-        'timestamp': timestamp,
+        'sender': sender,
+        'text': text,
+        'timestamp': DateTime.now(),
       });
     });
+    _scrollToLatest();
+  }
 
-    final Uri url = Uri.parse(
+  Future<void> _sendMessage(String message) async {
+    final clean = message.trim();
+    if (clean.isEmpty || _isResponding) return;
+
+    HapticFeedback.selectionClick();
+    _messageController.clear();
+    _addMessage('user', clean);
+    setState(() {
+      _isResponding = true;
+    });
+
+    if (_demoMode || _apiKey.isEmpty) {
+      await Future.delayed(const Duration(milliseconds: 520));
+      if (!mounted) return;
+      _addMessage('bot', _offlineAnswer(clean));
+      setState(() {
+        _isResponding = false;
+      });
+      return;
+    }
+
+    final url = Uri.parse(
       'https://generativelanguage.googleapis.com/v1beta/models/$_model:generateContent?key=$_apiKey',
     );
-
-    // System instruction to guide Gemini's response toward vehicle-related help
-    final systemPrompt =
+    const systemPrompt =
         'You are ResQAuto AI Support, a helpful assistant that only provides solutions for vehicle-related issues. '
         'Always prioritize understanding the user\'s vehicle problem, and provide mechanical or service guidance. '
-        'Keep answers practical and friendly. Never answer non-vehicle questions.';
-
+        'Keep answers practical, calm and concise. Never answer non-vehicle questions.';
     final requestPayload = {
       'contents': [
         {
           'role': 'user',
           'parts': [
-            {'text': '$systemPrompt\n\nUser query: $message'},
+            {'text': '$systemPrompt\n\nUser query: $clean'},
           ],
         },
       ],
     };
 
     try {
-      final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(requestPayload),
-      );
+      final response = await http
+          .post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(requestPayload),
+          )
+          .timeout(const Duration(seconds: 18));
 
+      if (!mounted) return;
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final botText =
             data['candidates']?[0]?['content']?['parts']?[0]?['text'] ??
-            '🤖 No response from ResQAuto.';
-        setState(() {
-          _messages.add({
-            'sender': 'bot',
-            'text': botText,
-            'timestamp': DateTime.now(),
-          });
-        });
+            'I could not produce a useful answer. Try describing the symptoms, warning lights and whether the vehicle starts.';
+        _addMessage('bot', botText.toString());
       } else {
+        _addMessage(
+          'bot',
+          'The assistant service is unavailable right now. ${_offlineAnswer(clean)}',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _addMessage(
+          'bot',
+          'The assistant connection timed out or failed. ${_offlineAnswer(clean)}',
+        );
+      }
+    } finally {
+      if (mounted) {
         setState(() {
-          _messages.add({
-            'sender': 'bot',
-            'text':
-                '❌ Error: ${response.statusCode} - ${response.reasonPhrase}',
-            'timestamp': DateTime.now(),
-          });
+          _isResponding = false;
         });
       }
-    } catch (e) {
-      setState(() {
-        _messages.add({
-          'sender': 'bot',
-          'text': '⚠️ Exception occurred: $e',
-          'timestamp': DateTime.now(),
-        });
-      });
     }
   }
 
   @override
   void initState() {
     super.initState();
-    // Initial greeting
     _messages.add({
       'sender': 'bot',
       'text':
           _demoMode
-              ? '🔧 Hello! I\'m ResQAuto AI Support. Demo mode uses offline canned answers — no API key or network required.'
-              : '🔧 Hello! I\'m ResQAuto AI Support. How can I assist you with your vehicle problems today?',
+              ? 'I can help you choose the right rescue workflow. Demo mode uses offline guidance — no API key or network required.'
+              : 'I can help you choose the right rescue workflow. If the vehicle is unsafe, move away from traffic before typing.',
       'timestamp': DateTime.now(),
     });
   }
 
   @override
+  void dispose() {
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
+    final size = MediaQuery.sizeOf(context);
+    final width = size.width;
     final wide = width >= 760;
+    final usesRail = width >= 760 || (width >= 620 && size.height < 520);
+    final chromeHeight = usesRail ? 180.0 : 232.0;
     final conversationHeight =
-        (MediaQuery.sizeOf(context).height - (wide ? 290 : 390))
-            .clamp(280.0, 520.0)
-            .toDouble();
+        (size.height - chromeHeight).clamp(180.0, 540.0).toDouble();
 
     return Scaffold(
       body: ResqWorkflowShell(
-        eyebrow: 'rescue assistant',
-        title: 'Vehicle help,\nwithout the wait music.',
+        eyebrow: 'vehicle guidance',
+        title: 'Get calm help before you dispatch.',
         subtitle:
-            'Ask for triage guidance while the offline demo assistant keeps answers local, deterministic and credential-free.',
+            'Use quick prompts or describe the symptoms; offline guidance stays available even when the assistant service is unavailable.',
         icon: Icons.chat_bubble_outline,
-        facts: const ['offline demo answers', 'vehicle triage', 'no API key'],
         child: SizedBox(
           height: conversationHeight,
           child: Column(
             children: [
               Expanded(
                 child: ListView.builder(
+                  controller: _scrollController,
                   itemCount: _messages.length,
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   itemBuilder: (context, index) {
@@ -194,13 +210,12 @@ class _ChatbotPageState extends State<ChatbotPage> {
                       alignment:
                           isUser ? Alignment.centerRight : Alignment.centerLeft,
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: wide ? 440 : 310),
+                        constraints: BoxConstraints(maxWidth: wide ? 460 : 310),
                         child: Container(
                           margin: const EdgeInsets.symmetric(vertical: 5),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color:
-                                isUser ? ResqColors.rescue : ResqColors.asphalt,
+                            color: isUser ? ResqColors.rescue : Colors.white,
                             borderRadius: BorderRadius.only(
                               topLeft: const Radius.circular(16),
                               topRight: const Radius.circular(16),
@@ -213,24 +228,43 @@ class _ChatbotPageState extends State<ChatbotPage> {
                                       ? Radius.zero
                                       : const Radius.circular(16),
                             ),
+                            border:
+                                isUser
+                                    ? null
+                                    : Border.all(
+                                      color: const Color(0xFFE2D6C5),
+                                    ),
+                            boxShadow:
+                                isUser
+                                    ? null
+                                    : const [
+                                      BoxShadow(
+                                        color: Color(0x0E000000),
+                                        blurRadius: 8,
+                                        offset: Offset(0, 3),
+                                      ),
+                                    ],
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                message['text']!,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                message['text']!.toString(),
+                                style: TextStyle(
+                                  color: isUser ? Colors.white : ResqColors.ink,
                                   fontSize: 13,
-                                  height: 1.35,
+                                  height: 1.4,
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 5),
                               Text(
-                                '${timestamp.hour}:${timestamp.minute.toString().padLeft(2, '0')}',
-                                style: const TextStyle(
+                                '${isUser ? 'you' : 'guidance'} · ${timestamp.hour}:${timestamp.minute.toString().padLeft(2, '0')}',
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: Color(0xCCFFFFFF),
+                                  color:
+                                      isUser
+                                          ? const Color(0xDFFFFFFF)
+                                          : ResqColors.muted,
                                 ),
                               ),
                             ],
@@ -241,24 +275,57 @@ class _ChatbotPageState extends State<ChatbotPage> {
                   },
                 ),
               ),
-              const SizedBox(height: 8),
+              if (_isResponding)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'Preparing vehicle guidance…',
+                        style: TextStyle(
+                          color: ResqColors.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  for (final prompt in _quickPrompts)
+                    OutlinedButton(
+                      onPressed:
+                          _isResponding ? null : () => _sendMessage(prompt),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 11),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      child: Text(prompt),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 9),
               Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _messageController,
                       decoration: const InputDecoration(
-                        hintText: 'Ask about fuel, towing, battery or tyres…',
+                        hintText: 'Describe the vehicle problem…',
                         prefixIcon: Icon(Icons.chat_outlined),
                       ),
-                      onSubmitted: (msg) {
-                        final clean = msg.trim();
-                        if (clean.isNotEmpty) {
-                          HapticFeedback.heavyImpact();
-                          _sendMessage(clean);
-                          _messageController.clear();
-                        }
-                      },
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: _sendMessage,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -266,15 +333,12 @@ class _ChatbotPageState extends State<ChatbotPage> {
                     height: 48,
                     width: 48,
                     child: IconButton.filled(
+                      tooltip: 'Send message',
                       icon: const Icon(Icons.send, size: 18),
-                      onPressed: () {
-                        final msg = _messageController.text.trim();
-                        if (msg.isNotEmpty) {
-                          HapticFeedback.heavyImpact();
-                          _sendMessage(msg);
-                          _messageController.clear();
-                        }
-                      },
+                      onPressed:
+                          _isResponding
+                              ? null
+                              : () => _sendMessage(_messageController.text),
                     ),
                   ),
                 ],

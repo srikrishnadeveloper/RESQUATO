@@ -66,12 +66,25 @@ class _MainNavigationState extends State<MainNavigation> {
   void initState() {
     super.initState();
     _pages = [
-      FuelDeliveryPage(username: widget.username),
-      RoadServicePage(username: widget.username),
-      BookServicePage(username: widget.username),
+      FuelDeliveryPage(
+        username: widget.username,
+        onRequestSubmitted: _openStatus,
+      ),
+      RoadServicePage(
+        username: widget.username,
+        onRequestSubmitted: _openStatus,
+      ),
+      BookServicePage(
+        username: widget.username,
+        onRequestSubmitted: _openStatus,
+      ),
       const ChatbotPage(),
       StatusPage(username: widget.username),
     ];
+  }
+
+  void _openStatus() {
+    _onTabTapped(4);
   }
 
   void _onTabTapped(int index) {
@@ -82,8 +95,9 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final useRail = width >= 760;
+    final size = MediaQuery.sizeOf(context);
+    final width = size.width;
+    final useRail = width >= 760 || (width >= 620 && size.height < 520);
     final extendedRail = width >= 1080;
 
     return Scaffold(

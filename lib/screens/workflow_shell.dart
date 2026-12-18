@@ -34,72 +34,49 @@ class ResqWorkflowShell extends StatelessWidget {
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 760;
             final compactHeight = constraints.maxHeight < 620;
-            final hero = _WorkflowHero(
-              eyebrow: eyebrow,
-              title: title,
-              subtitle: subtitle,
-              icon: icon,
-              facts: facts,
-              compact: !wide || compactHeight,
-            );
-            final formCard = Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: wide ? 640 : 560),
-                child: Container(
-                  padding: EdgeInsets.all(wide ? 22 : 16),
-                  decoration: BoxDecoration(
-                    color: ResqColors.card,
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: const Color(0xFFE2D6C5)),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x1F000000),
-                        blurRadius: 28,
-                        offset: Offset(0, 14),
-                      ),
-                    ],
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: child,
-                  ),
-                ),
-              ),
-            );
+            final horizontalPadding = wide ? 28.0 : 14.0;
+            final verticalPadding = compactHeight ? 10.0 : wide ? 20.0 : 12.0;
 
-            final verticalPadding = wide ? 24.0 : 12.0;
             return SingleChildScrollView(
               padding: EdgeInsets.symmetric(
-                horizontal: wide ? 24 : 14,
+                horizontal: horizontalPadding,
                 vertical: verticalPadding,
               ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - (verticalPadding * 2),
-                ),
-                child: Align(
-                  alignment: Alignment.center,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1120),
-                      child:
-                          wide
-                              ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(flex: 4, child: hero),
-                                  const SizedBox(width: 20),
-                                  Expanded(flex: 7, child: formCard),
-                                ],
-                              )
-                              : Column(
-                                children: [
-                                  hero,
-                                  const SizedBox(height: 14),
-                                  formCard,
-                                ],
-                              ),
-                    ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wide ? 780 : 560),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _WorkflowHeader(
+                        eyebrow: eyebrow,
+                        title: title,
+                        subtitle: subtitle,
+                        icon: icon,
+                        facts: facts,
+                        compact: !wide || compactHeight,
+                      ),
+                      SizedBox(height: compactHeight ? 10 : 14),
+                      Container(
+                        padding: EdgeInsets.all(wide ? 22 : 16),
+                        decoration: BoxDecoration(
+                          color: ResqColors.card,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: const Color(0xFFE2D6C5)),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x18000000),
+                              blurRadius: 22,
+                              offset: Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: child,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -111,7 +88,7 @@ class ResqWorkflowShell extends StatelessWidget {
   }
 }
 
-class _WorkflowHero extends StatelessWidget {
+class _WorkflowHeader extends StatelessWidget {
   final String eyebrow;
   final String title;
   final String subtitle;
@@ -119,7 +96,7 @@ class _WorkflowHero extends StatelessWidget {
   final List<String> facts;
   final bool compact;
 
-  const _WorkflowHero({
+  const _WorkflowHeader({
     required this.eyebrow,
     required this.title,
     required this.subtitle,
@@ -130,77 +107,75 @@ class _WorkflowHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final iconSize = compact ? 40.0 : 46.0;
+    final titleStyle = TextStyle(
+      color: ResqColors.ink,
+      fontSize: compact ? 20 : 25,
+      height: 1.12,
+      fontWeight: FontWeight.w900,
+      letterSpacing: -0.45,
+    );
+
     return Container(
-      padding: EdgeInsets.all(compact ? 18 : 24),
+      padding: EdgeInsets.all(compact ? 13 : 17),
       decoration: BoxDecoration(
-        color: ResqColors.asphalt,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x2E000000),
-            blurRadius: 30,
-            offset: Offset(0, 16),
-          ),
-        ],
+        color: Colors.white.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE2D6C5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: compact ? 42 : 50,
-                height: compact ? 42 : 50,
+                width: iconSize,
+                height: iconSize,
                 decoration: BoxDecoration(
-                  color: ResqColors.rescue,
-                  borderRadius: BorderRadius.circular(16),
+                  color: ResqColors.asphalt,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: Colors.white, size: compact ? 24 : 28),
+                child: Icon(icon, color: ResqColors.amber, size: compact ? 22 : 25),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  eyebrow.toUpperCase(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFFB9C2D4),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.4,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      eyebrow.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: ResqColors.muted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(title, style: titleStyle),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: ResqColors.muted,
+                        fontSize: compact ? 12.5 : 13.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          SizedBox(height: compact ? 16 : 28),
-          Text(
-            title,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: compact ? 26 : 34,
-              height: 1.03,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.8,
-            ),
-          ),
-          if (!compact) ...[
-            const SizedBox(height: 13),
-            Text(
-              subtitle,
-              style: const TextStyle(
-                color: Color(0xFFC5CCDA),
-                fontSize: 13.5,
-                height: 1.45,
-              ),
-            ),
-          ],
           if (facts.isNotEmpty) ...[
-            SizedBox(height: compact ? 14 : 24),
+            SizedBox(height: compact ? 10 : 12),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 7,
+              runSpacing: 7,
               children: facts.map((fact) => _FactChip(label: fact)).toList(),
             ),
           ],
@@ -218,20 +193,186 @@ class _FactChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: ResqColors.asphaltSoft,
+        color: const Color(0xFFF6E9D5),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFF40516E)),
+        border: Border.all(color: const Color(0xFFE1CDA8)),
       ),
       child: Text(
         label,
         style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11.5,
+          color: ResqColors.asphalt,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
       ),
+    );
+  }
+}
+
+class ResqFormSection extends StatelessWidget {
+  final String title;
+  final String? description;
+  final Widget child;
+
+  const ResqFormSection({
+    super.key,
+    required this.title,
+    required this.child,
+    this.description,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: ResqColors.ink,
+            fontSize: 14,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        if (description != null) ...[
+          const SizedBox(height: 3),
+          Text(
+            description!,
+            style: const TextStyle(
+              color: ResqColors.muted,
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        child,
+      ],
+    );
+  }
+}
+
+class ResqSafetyNotice extends StatelessWidget {
+  final String message;
+
+  const ResqSafetyNotice({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4D9),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFE8CD91)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.priority_high_rounded, color: Color(0xFF8A5A00), size: 17),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFF6F4D12),
+                fontSize: 12,
+                height: 1.35,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ResqReviewSummary extends StatelessWidget {
+  final Listenable listenable;
+  final List<MapEntry<String, String>> Function() entriesBuilder;
+
+  const ResqReviewSummary({
+    super.key,
+    required this.listenable,
+    required this.entriesBuilder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: listenable,
+      builder: (context, _) {
+        final entries = entriesBuilder()
+            .where((entry) => entry.value.trim().isNotEmpty)
+            .toList();
+        if (entries.isEmpty) return const SizedBox.shrink();
+
+        return Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8F1E5),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2D6C5)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.fact_check_outlined, color: ResqColors.asphalt, size: 17),
+                  SizedBox(width: 7),
+                  Text(
+                    'Review before sending',
+                    style: TextStyle(
+                      color: ResqColors.asphalt,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              ...entries.map(
+                (entry) => Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 86,
+                        child: Text(
+                          entry.key,
+                          style: const TextStyle(
+                            color: ResqColors.muted,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          entry.value,
+                          style: const TextStyle(
+                            color: ResqColors.ink,
+                            fontSize: 12,
+                            height: 1.3,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

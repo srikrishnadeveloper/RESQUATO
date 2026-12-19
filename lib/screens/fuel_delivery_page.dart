@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:my_flutter_app/demo_mode.dart';
+import 'package:my_flutter_app/roadside_validation.dart';
 import 'package:my_flutter_app/status_service.dart';
 import 'workflow_shell.dart';
 
@@ -163,16 +164,18 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
     final paymentText = _paymentAmountController.text.trim();
     final paymentAmount = paymentText.isEmpty ? null : double.tryParse(paymentText);
 
-    if (fuelQuantity == null || fuelQuantity <= 0) {
+    if (!RoadsideInputValidation.isFuelQuantityValid(
+      _fuelQuantityController.text,
+    )) {
       setState(() => _isSubmitting = false);
       return;
     }
-    if (paymentText.isNotEmpty && (paymentAmount == null || paymentAmount <= 0)) {
+    if (!RoadsideInputValidation.isPaymentEstimateValid(paymentText)) {
       setState(() => _isSubmitting = false);
       return;
     }
 
-    final quantityLabel = '${_formatNumber(fuelQuantity)} L';
+    final quantityLabel = '${_formatNumber(fuelQuantity!)} L';
     final paymentLabel = paymentAmount == null
         ? 'provider confirms price'
         : '₹${_formatNumber(paymentAmount)} estimate';
@@ -245,16 +248,22 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
     }
   }
 
-  String? _validatePositiveDecimal(String? value, String label, {bool required = true}) {
-    final clean = value?.trim() ?? '';
-    if (clean.isEmpty) {
-      return required ? 'Enter $label' : null;
+  String _fuelSummary() {
+    final quantity = _fuelQuantityController.text.trim();
+    if (quantity.isEmpty) return '';
+    if (!RoadsideInputValidation.isFuelQuantityValid(quantity)) {
+      return 'quantity needs correction';
     }
-    final parsed = double.tryParse(clean);
-    if (parsed == null || parsed <= 0) {
-      return 'Enter a valid $label';
+    return '$quantity L';
+  }
+
+  String _paymentSummary() {
+    final amount = _paymentAmountController.text.trim();
+    if (amount.isEmpty) return '';
+    if (!RoadsideInputValidation.isPaymentEstimateValid(amount)) {
+      return 'estimate needs correction';
     }
-    return null;
+    return '₹$amount estimate';
   }
 
   @override
@@ -399,7 +408,7 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                       ),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       inputFormatters: [_decimalFormatter],
-                      validator: (value) => _validatePositiveDecimal(value, 'a fuel quantity'),
+                      validator: RoadsideInputValidation.fuelQuantity,
                     ),
                     const SizedBox(height: 12),
                     if (!_showPaymentEstimate)
@@ -424,11 +433,7 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                         ),
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         inputFormatters: [_decimalFormatter],
-                        validator: (value) => _validatePositiveDecimal(
-                          value,
-                          'payment estimate',
-                          required: false,
-                        ),
+                        validator: RoadsideInputValidation.paymentEstimate,
                       ),
                   ],
                 ),
@@ -456,12 +461,9 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                   MapEntry('Location', _locationController.text.trim()),
                   MapEntry('Fuel', [
                     if (_selectedFuelType != null) _selectedFuelType!,
-                    if (_fuelQuantityController.text.trim().isNotEmpty)
-                      '${_fuelQuantityController.text.trim()} L',
-                  ].join(' · ')),
-                  MapEntry('Payment', _paymentAmountController.text.trim().isEmpty
-                      ? ''
-                      : '₹${_paymentAmountController.text.trim()} estimate'),
+                    _fuelSummary(),
+                  ].where((part) => part.isNotEmpty).join(' · ')),
+                  MapEntry('Payment', _paymentSummary()),
                   MapEntry('Notes', _customMessageController.text.trim()),
                 ],
               ),

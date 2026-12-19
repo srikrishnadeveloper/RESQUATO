@@ -5,6 +5,7 @@ import 'package:my_flutter_app/screens/fuel_delivery_page.dart';
 import 'package:my_flutter_app/screens/login_page.dart';
 import 'package:my_flutter_app/screens/registration_page.dart';
 import 'package:my_flutter_app/screens/road_service_page.dart';
+import 'package:my_flutter_app/roadside_validation.dart';
 
 void main() {
   testWidgets('login page renders the authentication form', (
@@ -79,4 +80,54 @@ void main() {
       expect(find.text('Choose a preferred date'), findsOneWidget);
     },
   );
+
+  test('roadside input validation accepts broad vehicle boundaries', () {
+    expect(RoadsideInputValidation.fuelQuantity('0.5'), isNull);
+    expect(RoadsideInputValidation.fuelQuantity('20'), isNull);
+    expect(RoadsideInputValidation.fuelQuantity('200'), isNull);
+
+    expect(RoadsideInputValidation.fuelQuantity('0'), isNotNull);
+    expect(RoadsideInputValidation.fuelQuantity('0.49'), isNotNull);
+    expect(RoadsideInputValidation.fuelQuantity('-1'), isNotNull);
+    expect(RoadsideInputValidation.fuelQuantity('200.01'), isNotNull);
+    expect(RoadsideInputValidation.fuelQuantity('99999'), isNotNull);
+    expect(RoadsideInputValidation.fuelQuantity('abc'), isNotNull);
+    expect(RoadsideInputValidation.fuelQuantity('NaN'), isNotNull);
+
+    expect(RoadsideInputValidation.paymentEstimate(''), isNull);
+    expect(RoadsideInputValidation.paymentEstimate('1'), isNull);
+    expect(RoadsideInputValidation.paymentEstimate('50000'), isNull);
+    expect(RoadsideInputValidation.paymentEstimate('0'), isNotNull);
+    expect(RoadsideInputValidation.paymentEstimate('-1'), isNotNull);
+    expect(RoadsideInputValidation.paymentEstimate('50000.01'), isNotNull);
+    expect(RoadsideInputValidation.paymentEstimate('abc'), isNotNull);
+    expect(RoadsideInputValidation.paymentEstimate('Infinity'), isNotNull);
+  });
+
+  testWidgets('impossible fuel quantity does not enter dispatch review', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: FuelDeliveryPage(username: 'demo')),
+    );
+
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'NH-48 near Hosur toll gate',
+    );
+    await tester.tap(find.text('Petrol'));
+    await tester.pump();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Fuel quantity'),
+      '99999',
+    );
+    await tester.ensureVisible(find.text('Send fuel request'));
+    await tester.tap(find.text('Send fuel request'));
+    await tester.pump();
+
+    expect(find.text('Use 0.5–200 litres'), findsOneWidget);
+    expect(find.textContaining('quantity needs correction'), findsOneWidget);
+    expect(find.textContaining('99999 L'), findsNothing);
+    expect(find.text('Fuel delivery received'), findsNothing);
+  });
 }

@@ -136,7 +136,7 @@ class StatusPageState extends State<StatusPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Clear demo trail'),
+            child: const Text('Clear trail'),
           ),
         ],
       ),

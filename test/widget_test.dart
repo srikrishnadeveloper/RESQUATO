@@ -6,6 +6,7 @@ import 'package:my_flutter_app/screens/login_page.dart';
 import 'package:my_flutter_app/screens/registration_page.dart';
 import 'package:my_flutter_app/screens/road_service_page.dart';
 import 'package:my_flutter_app/roadside_validation.dart';
+import 'package:my_flutter_app/demo_mode.dart';
 
 void main() {
   testWidgets('login page renders the authentication form', (
@@ -129,5 +130,38 @@ void main() {
     expect(find.textContaining('quantity needs correction'), findsOneWidget);
     expect(find.textContaining('99999 L'), findsNothing);
     expect(find.text('Fuel delivery received'), findsNothing);
+  });
+
+  test('demo trail reset removes user-created updates only', () {
+    final baselineLength = demoStatusUpdates.value.length;
+    const marker = 'unit-test sensitive location marker';
+
+    recordDemoStatus(
+      'Fuel delivery received · Petrol · 20 L · $marker',
+      serviceType: 'fuel',
+    );
+    expect(
+      demoStatusUpdates.value.any(
+        (update) => update['status_message'].toString().contains(marker),
+      ),
+      isTrue,
+    );
+
+    resetDemoStatusUpdates();
+
+    expect(demoStatusUpdates.value, hasLength(baselineLength));
+    expect(
+      demoStatusUpdates.value.any(
+        (update) => update['status_message'].toString().contains(marker),
+      ),
+      isFalse,
+    );
+    expect(
+      demoStatusUpdates.value.any(
+        (update) =>
+            update['status_message'] == 'Roadside assistance team assigned',
+      ),
+      isTrue,
+    );
   });
 }

@@ -49,7 +49,7 @@ For UI review without a Supabase project, build the explicit demo mode:
 flutter build web --dart-define=RESQUATO_DEMO=true
 ```
 
-The demo build skips Supabase initialization and signs in only with the local `demo / demo` account. Fuel, road-service and booking submissions are simulated locally, detailed status updates appear on the status tab, and the support chat uses clearly labeled offline guidance when no Gemini key is configured. The post-sign-in workflows use a compact guided roadside-intake shell: location/service/contact details are grouped, setup actions are secondary, final dispatch actions are primary, and submissions move the user toward the status trail. It is intended for screenshots, workflow review and responsive design review; leave `RESQUATO_DEMO` unset for real authentication and data persistence.
+The demo build skips Supabase initialization and signs in only with the local `demo / demo` account. Fuel, road-service and booking submissions are simulated in memory for the active browser session, detailed status updates appear on the status tab, and the support chat uses clearly labeled offline guidance when no Gemini key is configured. Demo request evidence is not written to browser storage; reload, demo logout or the status tab's `Clear demo trail` action resets user-created updates to the built-in sample trail. The post-sign-in workflows use a compact guided roadside-intake shell: location/service/contact details are grouped, setup actions are secondary, final dispatch actions are primary, and submissions move the user toward the status trail. It is intended for screenshots, workflow review and responsive design review; leave `RESQUATO_DEMO` unset for real authentication and data persistence.
 
 ## 🚀 Getting Started
 

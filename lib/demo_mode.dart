@@ -5,25 +5,35 @@ import 'package:flutter/foundation.dart';
 const bool kResquatoDemoMode =
     String.fromEnvironment('RESQUATO_DEMO') == 'true';
 
-final ValueNotifier<List<Map<String, dynamic>>>
-demoStatusUpdates = ValueNotifier<List<Map<String, dynamic>>>([
-  {
-    'status_message': 'Roadside assistance team assigned',
-    'username': 'demo',
-    'service_type': 'roadside',
-    'status': 'assigned',
-    'updated_at':
-        DateTime.now().subtract(const Duration(minutes: 4)).toIso8601String(),
-  },
-  {
-    'status_message': 'Demo review session started',
-    'username': 'demo',
-    'service_type': 'demo',
-    'status': 'received',
-    'updated_at':
-        DateTime.now().subtract(const Duration(minutes: 12)).toIso8601String(),
-  },
-]);
+List<Map<String, dynamic>> buildDemoStatusBaseline() {
+  return [
+    {
+      'status_message': 'Roadside assistance team assigned',
+      'username': 'demo',
+      'service_type': 'roadside',
+      'status': 'assigned',
+      'updated_at':
+          DateTime.now().subtract(const Duration(minutes: 4)).toIso8601String(),
+    },
+    {
+      'status_message': 'Demo review session started',
+      'username': 'demo',
+      'service_type': 'demo',
+      'status': 'received',
+      'updated_at':
+          DateTime.now()
+              .subtract(const Duration(minutes: 12))
+              .toIso8601String(),
+    },
+  ];
+}
+
+final ValueNotifier<List<Map<String, dynamic>>> demoStatusUpdates =
+    ValueNotifier<List<Map<String, dynamic>>>(buildDemoStatusBaseline());
+
+void resetDemoStatusUpdates() {
+  demoStatusUpdates.value = buildDemoStatusBaseline();
+}
 
 void recordDemoStatus(
   String message, {

@@ -117,8 +117,41 @@ class StatusPageState extends State<StatusPage> {
     _fetchStatusUpdates();
   }
 
+  Future<void> _confirmClearDemoTrail() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear demo trail?'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: const Text(
+            'This removes fuel, roadside and booking updates created in this demo browser session, including location details shown in those updates. Built-in sample updates stay. It does not delete server data or unrelated browser data.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep trail'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Clear demo trail'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    resetDemoStatusUpdates();
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Demo request trail cleared')),
+    );
+  }
+
   Future<void> _logout() async {
     if (_demoMode) {
+      resetDemoStatusUpdates();
       Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
       return;
     }
@@ -251,6 +284,19 @@ class StatusPageState extends State<StatusPage> {
                     onPressed: _isLoading ? null : fetchStatusManually,
                     icon: const Icon(Icons.refresh, size: 17),
                     label: const Text('Refresh'),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: _confirmClearDemoTrail,
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 17,
+                      color: ResqColors.rescue,
+                    ),
+                    label: const Text(
+                      'Clear demo trail',
+                      style: TextStyle(color: ResqColors.rescue),
+                    ),
                   ),
               ],
             ),

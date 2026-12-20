@@ -96,6 +96,7 @@ class StatusPageState extends State<StatusPage> {
     _statusSubscription = supabase
         .from('status_updates')
         .stream(primaryKey: ['id'])
+        .eq('username', widget.username)
         .order('updated_at', ascending: false)
         .listen(
           (data) {

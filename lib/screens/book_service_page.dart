@@ -38,6 +38,7 @@ class _BookServicePageState extends State<BookServicePage> {
   bool _isFetchingLocation = false;
   double? _latitude;
   double? _longitude;
+  String? _fetchedLocationText;
 
   Future<void> _fetchLocation() async {
     setState(() {
@@ -67,11 +68,16 @@ class _BookServicePageState extends State<BookServicePage> {
         final position = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
         );
-        final placemarks = await placemarkFromCoordinates(
-          position.latitude,
-          position.longitude,
-        );
-        final first = placemarks.isNotEmpty ? placemarks.first : null;
+        Placemark? first;
+        try {
+          final placemarks = await placemarkFromCoordinates(
+            position.latitude,
+            position.longitude,
+          );
+          first = placemarks.isNotEmpty ? placemarks.first : null;
+        } catch (_) {
+          first = null;
+        }
         final coordinates =
             '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
         final addressParts = first == null
@@ -90,6 +96,7 @@ class _BookServicePageState extends State<BookServicePage> {
           _latitude = position.latitude;
           _longitude = position.longitude;
           _locationController.text = address;
+          _fetchedLocationText = address;
         });
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -139,6 +146,22 @@ class _BookServicePageState extends State<BookServicePage> {
     }
   }
 
+  void _dropEditedLocationCoordinates(String value) {
+    if (_latitude == null && _longitude == null) return;
+    if (RoadsideInputValidation.locationTextMatchesFetchedEvidence(
+      currentLocationText: value,
+      fetchedLocationText: _fetchedLocationText,
+    )) {
+      return;
+    }
+
+    setState(() {
+      _latitude = null;
+      _longitude = null;
+      _fetchedLocationText = null;
+    });
+  }
+
   void _resetForm() {
     _formKey.currentState?.reset();
     _locationController.clear();
@@ -151,6 +174,7 @@ class _BookServicePageState extends State<BookServicePage> {
       _selectedDate = null;
       _latitude = null;
       _longitude = null;
+      _fetchedLocationText = null;
     });
   }
 
@@ -400,6 +424,7 @@ class _BookServicePageState extends State<BookServicePage> {
                         hintText: 'Example: home, office parking, nearest service lane',
                         prefixIcon: const Icon(Icons.location_on_outlined),
                       ),
+                      onChanged: _dropEditedLocationCoordinates,
                       validator: (value) {
                         final clean = value?.trim() ?? '';
                         if (clean.isEmpty) {

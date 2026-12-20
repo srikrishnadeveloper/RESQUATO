@@ -185,6 +185,7 @@ dependencies:
 - Passwords are currently stored in plain text (development only)
 - Environment variables should be used for API keys, but a compile-time `GOOGLE_API_KEY` is still visible to web clients; production Gemini access should move behind a server-side proxy
 - Implement proper authentication for production
+- Production status realtime is user-filtered in the client as data minimization, but that is **not** authorization; real roadside/location data must not be used until Supabase Auth plus Row Level Security enforce per-user access in Postgres
 - Input validation and sanitization are partially implemented and should be enforced server-side as well
 - Use HTTPS for all communications
 
@@ -193,7 +194,7 @@ dependencies:
 This is a development version of RESQUATO with the following limitations:
 - Plain text password storage (needs encryption)
 - Missing production-grade error handling
-- Production authentication and authorization migration still pending
+- Production authentication and authorization migration still pending; client-side username filters are not a privacy boundary for real user data
 
 ## 🤝 Contributing
 

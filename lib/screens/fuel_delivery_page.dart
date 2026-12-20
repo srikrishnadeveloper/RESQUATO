@@ -37,6 +37,7 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
   bool _showPaymentEstimate = false;
   double? _latitude;
   double? _longitude;
+  String? _fetchedLocationText;
 
   static final _decimalFormatter = FilteringTextInputFormatter.allow(
     RegExp(r'^\d*\.?\d{0,2}$'),
@@ -71,11 +72,16 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
           locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
         );
 
-        final placemarks = await placemarkFromCoordinates(
-          position.latitude,
-          position.longitude,
-        );
-        final first = placemarks.isNotEmpty ? placemarks.first : null;
+        Placemark? first;
+        try {
+          final placemarks = await placemarkFromCoordinates(
+            position.latitude,
+            position.longitude,
+          );
+          first = placemarks.isNotEmpty ? placemarks.first : null;
+        } catch (_) {
+          first = null;
+        }
         final coordinates =
             '${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
         final addressParts = first == null
@@ -94,6 +100,7 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
           _latitude = position.latitude;
           _longitude = position.longitude;
           _locationController.text = address;
+          _fetchedLocationText = address;
         });
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -132,6 +139,22 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
     }
   }
 
+  void _dropEditedLocationCoordinates(String value) {
+    if (_latitude == null && _longitude == null) return;
+    if (RoadsideInputValidation.locationTextMatchesFetchedEvidence(
+      currentLocationText: value,
+      fetchedLocationText: _fetchedLocationText,
+    )) {
+      return;
+    }
+
+    setState(() {
+      _latitude = null;
+      _longitude = null;
+      _fetchedLocationText = null;
+    });
+  }
+
   void _resetForm() {
     _formKey.currentState?.reset();
     _locationController.clear();
@@ -143,6 +166,7 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
       _showPaymentEstimate = false;
       _latitude = null;
       _longitude = null;
+      _fetchedLocationText = null;
     });
   }
 
@@ -314,6 +338,7 @@ class _FuelDeliveryPageState extends State<FuelDeliveryPage> {
                         hintText: 'Example: NH-48 near Hosur toll gate',
                         prefixIcon: const Icon(Icons.location_on_outlined),
                       ),
+                      onChanged: _dropEditedLocationCoordinates,
                       validator: (value) {
                         final clean = value?.trim() ?? '';
                         if (clean.isEmpty) {

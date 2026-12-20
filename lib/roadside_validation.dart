@@ -23,6 +23,18 @@ class RoadsideInputValidation {
   static bool isPaymentEstimateValid(String? value) =>
       paymentEstimate(value) == null;
 
+  /// Fetched GPS coordinates are valid only while the visible location text
+  /// still matches the evidence produced by the location lookup. If a user
+  /// edits that text, the old coordinates must not follow the new landmark.
+  static bool locationTextMatchesFetchedEvidence({
+    required String currentLocationText,
+    required String? fetchedLocationText,
+  }) {
+    final fetched = fetchedLocationText;
+    if (fetched == null || fetched.isEmpty) return false;
+    return currentLocationText == fetched;
+  }
+
   static String? paymentEstimate(String? value) {
     final clean = (value ?? '').trim();
     if (clean.isEmpty) return null;

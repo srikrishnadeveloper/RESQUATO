@@ -105,6 +105,47 @@ void main() {
     expect(RoadsideInputValidation.paymentEstimate('Infinity'), isNotNull);
   });
 
+  test('fetched coordinates only match unedited fetched location evidence', () {
+    const fetched = '12.97160, 77.59460';
+
+    expect(
+      RoadsideInputValidation.locationTextMatchesFetchedEvidence(
+        currentLocationText: fetched,
+        fetchedLocationText: fetched,
+      ),
+      isTrue,
+    );
+    expect(
+      RoadsideInputValidation.locationTextMatchesFetchedEvidence(
+        currentLocationText: '$fetched near the blue car',
+        fetchedLocationText: fetched,
+      ),
+      isFalse,
+    );
+    expect(
+      RoadsideInputValidation.locationTextMatchesFetchedEvidence(
+        currentLocationText: 'different landmark',
+        fetchedLocationText: fetched,
+      ),
+      isFalse,
+    );
+    expect(
+      RoadsideInputValidation.locationTextMatchesFetchedEvidence(
+        currentLocationText: '$fetched ',
+        fetchedLocationText: fetched,
+      ),
+      isFalse,
+    );
+    expect(
+      RoadsideInputValidation.locationTextMatchesFetchedEvidence(
+        currentLocationText: fetched,
+        fetchedLocationText: null,
+      ),
+      isFalse,
+    );
+  });
+
+
   testWidgets('impossible fuel quantity does not enter dispatch review', (
     WidgetTester tester,
   ) async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:my_flutter_app/roadside_validation.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart';
@@ -131,18 +132,8 @@ class _RoadServicePageState extends State<RoadServicePage> {
     });
   }
 
-  String? _validatePhone(String? value) {
-    final clean = value?.trim() ?? '';
-    if (clean.isEmpty) return 'Enter a contact number';
-    if (!RegExp(r'^[0-9+\-\s()]+$').hasMatch(clean)) {
-      return 'Use digits, spaces, + or - only';
-    }
-    final digits = clean.replaceAll(RegExp(r'\D'), '');
-    if (digits.length < 7 || digits.length > 15) {
-      return 'Enter a plausible phone number';
-    }
-    return null;
-  }
+  String? _validatePhone(String? value) =>
+      RoadsideInputValidation.phoneNumber(value);
 
   Future<void> _sendRequest() async {
     if (!_formKey.currentState!.validate()) {

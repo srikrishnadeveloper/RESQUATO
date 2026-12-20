@@ -164,4 +164,27 @@ void main() {
       isTrue,
     );
   });
+
+  group('phone validation exactness', () {
+    test('accepts plausible contact numbers', () {
+      expect(RoadsideInputValidation.phoneNumber('+91 98765 43210'), isNull);
+      expect(RoadsideInputValidation.phoneNumber('9876543210'), isNull);
+      expect(RoadsideInputValidation.phoneNumber('(044) 2851 2345'), isNull);
+    });
+
+    test('rejects impossible contact numbers', () {
+      expect(RoadsideInputValidation.phoneNumber(''), isNotNull);
+      expect(RoadsideInputValidation.phoneNumber('123'), isNotNull);
+      expect(RoadsideInputValidation.phoneNumber('9' * 20), isNotNull);
+      expect(RoadsideInputValidation.phoneNumber('call me maybe'), isNotNull);
+      expect(RoadsideInputValidation.phoneNumber('+91-98abc65432'), isNotNull);
+    });
+
+    test('boundary lengths are exact', () {
+      expect(RoadsideInputValidation.phoneNumber('1' * 6), isNotNull);
+      expect(RoadsideInputValidation.phoneNumber('1' * 7), isNull);
+      expect(RoadsideInputValidation.phoneNumber('1' * 15), isNull);
+      expect(RoadsideInputValidation.phoneNumber('1' * 16), isNotNull);
+    });
+  });
 }

@@ -36,4 +36,17 @@ class RoadsideInputValidation {
     }
     return null;
   }
+
+  static String? phoneNumber(String? value) {
+    final clean = (value ?? '').trim();
+    if (clean.isEmpty) return 'Enter a contact number';
+    if (!RegExp(r'^[0-9+\-\s()]+$').hasMatch(clean)) {
+      return 'Use digits, spaces, + or - only';
+    }
+    final digits = clean.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 7 || digits.length > 15) {
+      return 'Enter a plausible phone number';
+    }
+    return null;
+  }
 }

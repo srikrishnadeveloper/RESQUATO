@@ -1,11 +1,11 @@
 {
-    "name": "my_flutter_app",
-    "short_name": "my_flutter_app",
+    "name": "RESQUATO",
+    "short_name": "RESQUATO",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#17233B",
+    "theme_color": "#E85D3D",
+    "description": "On-demand fuel delivery, roadside assistance and vehicle service booking.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

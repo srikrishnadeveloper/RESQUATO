@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
-import 'package:my_flutter_app/demo_mode.dart';
+import 'package:resquato/demo_mode.dart';
 import '../theme.dart';
 import 'workflow_shell.dart';
 

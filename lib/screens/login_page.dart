@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme.dart';
 import 'registration_page.dart';
 
-import 'package:my_flutter_app/main.dart'; // Import MainNavigation
+import 'package:resquato/main.dart'; // Import MainNavigation
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});

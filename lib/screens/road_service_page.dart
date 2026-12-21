@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:my_flutter_app/roadside_validation.dart';
+import 'package:resquato/roadside_validation.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:geocoding/geocoding.dart';
-import 'package:my_flutter_app/demo_mode.dart';
-import 'package:my_flutter_app/status_service.dart';
+import 'package:resquato/demo_mode.dart';
+import 'package:resquato/status_service.dart';
 import 'workflow_shell.dart';
 
 class RoadServicePage extends StatefulWidget {

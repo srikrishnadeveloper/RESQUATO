@@ -3,7 +3,7 @@ import '../theme.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter/services.dart';
-import 'package:my_flutter_app/demo_mode.dart';
+import 'package:resquato/demo_mode.dart';
 import 'workflow_shell.dart';
 
 class ChatbotPage extends StatefulWidget {

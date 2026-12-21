@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:my_flutter_app/screens/fuel_delivery_page.dart';
-import 'package:my_flutter_app/screens/road_service_page.dart'; // Import RoadServicePage
-import 'package:my_flutter_app/screens/book_service_page.dart'; // Import BookServicePage
-import 'package:my_flutter_app/screens/chatbot_page.dart'; // Import ChatbotPage
-import 'package:my_flutter_app/screens/status_page.dart'; // Import StatusPage
-import 'package:my_flutter_app/screens/login_page.dart'; // Import LoginPage
-import 'package:my_flutter_app/theme.dart';
+import 'package:resquato/screens/fuel_delivery_page.dart';
+import 'package:resquato/screens/road_service_page.dart'; // Import RoadServicePage
+import 'package:resquato/screens/book_service_page.dart'; // Import BookServicePage
+import 'package:resquato/screens/chatbot_page.dart'; // Import ChatbotPage
+import 'package:resquato/screens/status_page.dart'; // Import StatusPage
+import 'package:resquato/screens/login_page.dart'; // Import LoginPage
+import 'package:resquato/theme.dart';
 import 'dart:async';
 
 Future<void> main() async {

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_flutter_app/screens/book_service_page.dart';
-import 'package:my_flutter_app/screens/fuel_delivery_page.dart';
-import 'package:my_flutter_app/screens/login_page.dart';
-import 'package:my_flutter_app/screens/registration_page.dart';
-import 'package:my_flutter_app/screens/road_service_page.dart';
-import 'package:my_flutter_app/roadside_validation.dart';
-import 'package:my_flutter_app/demo_mode.dart';
+import 'package:resquato/screens/book_service_page.dart';
+import 'package:resquato/screens/fuel_delivery_page.dart';
+import 'package:resquato/screens/login_page.dart';
+import 'package:resquato/screens/registration_page.dart';
+import 'package:resquato/screens/road_service_page.dart';
+import 'package:resquato/roadside_validation.dart';
+import 'package:resquato/demo_mode.dart';
 
 void main() {
   testWidgets('login page renders the authentication form', (

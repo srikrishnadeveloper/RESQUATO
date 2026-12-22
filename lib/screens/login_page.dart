@@ -417,14 +417,17 @@ class _HeroPanel extends StatelessWidget {
             ],
           ),
           SizedBox(height: compact ? 18 : 28),
-          Text(
-            'Roadside help,\nwithout the wait.',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: compact ? 26 : 33,
-              height: 1.02,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.8,
+          Semantics(
+            header: true,
+            child: Text(
+              'Roadside help,\nwithout the wait.',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: compact ? 26 : 33,
+                height: 1.02,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.8,
+              ),
             ),
           ),
           if (!compact) ...[

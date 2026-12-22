@@ -17,6 +17,7 @@
     the `--base-href` argument provided to `flutter build`.
   -->
   <base href="$FLUTTER_BASE_HREF">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
 
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="RESQUATO connects drivers with on-demand fuel delivery, roadside assistance and vehicle service booking.">
@@ -43,8 +44,42 @@
 
   <title>RESQUATO — roadside assistance, on demand</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html,body{margin:0;min-height:100%;background:#f4efe4;color:#17233a;}
+    body{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
+    .flutter-boot{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;box-sizing:border-box;padding:22px;background:linear-gradient(135deg,#f8f3e9 0%,#f1ead9 100%);color:#17233a;transition:opacity .22s ease,visibility .22s ease;}
+    .flutter-boot.boot-hidden{opacity:0;visibility:hidden;pointer-events:none;}
+    .boot-card{width:min(430px,calc(100vw - 44px));box-sizing:border-box;padding:29px;border:1px solid rgba(27,39,66,.13);border-radius:28px;background:rgba(255,252,247,.94);box-shadow:0 24px 70px rgba(55,43,22,.13),inset 0 1px 0 #fff;}
+    .boot-head{display:flex;align-items:center;gap:14px;margin-bottom:26px;}
+    .boot-badge{display:grid;place-items:center;width:52px;height:52px;flex:0 0 auto;border-radius:17px;background:#1b2742;color:#f28a63;box-shadow:0 13px 26px rgba(27,39,66,.20);}
+    .boot-kicker{margin:0 0 5px;color:#a94f35;font-size:11px;font-weight:850;letter-spacing:.15em;text-transform:uppercase;}
+    .boot-title{margin:0;color:#17233a;font-size:clamp(29px,8vw,39px);line-height:1;letter-spacing:-.045em;}
+    .boot-copy{margin:0 0 20px;max-width:320px;color:#60646a;font-size:14px;line-height:1.55;}
+    .boot-route{position:relative;height:30px;margin:0 0 18px;}
+    .boot-route::before{content:"";position:absolute;left:2px;right:2px;top:14px;border-top:2px dashed rgba(27,39,66,.22);}
+    .boot-route span{position:absolute;left:0;top:8px;width:14px;height:14px;border-radius:50%;background:#d95d3f;box-shadow:0 0 0 5px rgba(217,93,63,.13);animation:boot-route 1.4s ease-in-out infinite;}
+    .boot-meter{height:7px;border-radius:999px;background:#e7dfcf;overflow:hidden;}
+    .boot-meter span{display:block;width:42%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#1b2742,#d95d3f);animation:boot-scan 1.35s ease-in-out infinite;}
+    .boot-stage{min-height:18px;margin:13px 0 0;color:#354058;font-size:12px;font-weight:750;letter-spacing:.02em;}
+    .flutter-boot[data-boot-error="true"] .boot-meter span{width:100%;animation:none;background:#b8433a;}
+    @keyframes boot-scan{0%{transform:translateX(-105%)}100%{transform:translateX(235%)}}
+    @keyframes boot-route{0%,100%{left:0}50%{left:calc(100% - 14px)}}
+    @media (prefers-reduced-motion:reduce){.flutter-boot{transition:none}.boot-meter span{animation:none;width:100%}.boot-route span{animation:none;left:calc(50% - 7px)}}
+  </style>
 </head>
 <body>
+  <div class="flutter-boot" data-flutter-boot data-loading-label="Loading roadside dispatch." data-engine-label="Initializing the rescue workspace." data-run-label="Opening RESQUATO." data-error-label="RESQUATO could not start. Reload to try again." role="status" aria-live="polite">
+    <section class="boot-card" aria-label="RESQUATO startup">
+      <div class="boot-head">
+        <span class="boot-badge" aria-hidden="true"><svg width="31" height="31" viewBox="0 0 31 31" fill="none"><path d="M5 23 12 9l6 8 8-12" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div><p class="boot-kicker">rapid roadside dispatch</p><h1 class="boot-title">RESQUATO</h1></div>
+      </div>
+      <p class="boot-copy">Preparing fuel dispatch, roadside help and status trails.</p>
+      <div class="boot-route" aria-hidden="true"><span></span></div>
+      <div class="boot-meter" aria-hidden="true"><span></span></div>
+      <p class="boot-stage" data-boot-stage>Loading roadside dispatch.</p>
+    </section>
+  </div>
   <script src="flutter_bootstrap.js" async></script>
   <script>
     // Accessibility: Flutter web renders to canvas and keeps its semantics

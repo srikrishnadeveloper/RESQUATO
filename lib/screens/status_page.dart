@@ -21,7 +21,6 @@ class StatusPageState extends State<StatusPage> {
   bool _isLoading = false;
   String? _error;
   List<Map<String, dynamic>> _statusUpdates = [];
-  Timer? _refreshTimer;
   StreamSubscription<List<Map<String, dynamic>>>? _statusSubscription;
 
   @override
@@ -36,11 +35,6 @@ class StatusPageState extends State<StatusPage> {
     _isLoading = true;
     _fetchStatusUpdates();
     _setupRealtimeUpdates();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) {
-        _fetchStatusUpdates(silent: true);
-      }
-    });
   }
 
   void _syncDemoUpdates() {
@@ -182,7 +176,6 @@ class StatusPageState extends State<StatusPage> {
   @override
   void dispose() {
     demoStatusUpdates.removeListener(_syncDemoUpdates);
-    _refreshTimer?.cancel();
     _statusSubscription?.cancel();
     super.dispose();
   }

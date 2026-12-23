@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-KwGBb8bPkRU8aw2V+94AsZd8ysgGh4S7wTmG937Ub2o=' 'sha256-mo7kOmiYHoq7yS6brKj3OTIXTMQOfrSKzNF9n8xFNVU='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; child-src 'none'; form-action 'none'; base-uri 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-KwGBb8bPkRU8aw2V+94AsZd8ysgGh4S7wTmG937Ub2o=' 'sha256-QYEW/fLuXsiE1eMFXCrso0R0fNfTagb72+9yBIiPR24='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; child-src 'none'; form-action 'none'; base-uri 'self'">
   <!--
     If you are serving your web app in a path other than the root, change the
     href value below to reflect the base path you are serving from.
@@ -122,11 +122,49 @@
         if (host.parentNode !== main) main.appendChild(host);
         return true;
       }
-      if (ensureLandmark()) return;
-      var landmarkObserver = new MutationObserver(function () {
-        if (ensureLandmark()) landmarkObserver.disconnect();
+      if (!ensureLandmark()) {
+        var landmarkObserver = new MutationObserver(function () {
+          if (ensureLandmark()) landmarkObserver.disconnect();
+        });
+        landmarkObserver.observe(document.body, { childList: true });
+      }
+
+      // Flutter's credential autofill implementation leaves zero-sized
+      // transparent helper inputs behind after navigation. Those inputs are
+      // browser integration artifacts, not user controls: hide them from
+      // assistive technology only while they have no layout box, and restore
+      // any input that later becomes the visible active control again.
+      var autofillScanScheduled = false;
+      function scanAutofillArtifacts() {
+        autofillScanScheduled = false;
+        document.querySelectorAll('form[id^="flt-af-"] input').forEach(function (input) {
+          if (input.type === 'submit') return;
+          var rect = input.getBoundingClientRect();
+          var artifact = rect.width === 0 || rect.height === 0;
+          if (artifact) {
+            input.setAttribute('aria-hidden', 'true');
+            input.setAttribute('tabindex', '-1');
+            input.setAttribute('data-resq-autofill-artifact', 'true');
+          } else if (input.getAttribute('data-resq-autofill-artifact') === 'true') {
+            input.removeAttribute('aria-hidden');
+            input.removeAttribute('tabindex');
+            input.removeAttribute('data-resq-autofill-artifact');
+          }
+        });
+      }
+      function scheduleAutofillScan() {
+        if (autofillScanScheduled) return;
+        autofillScanScheduled = true;
+        setTimeout(scanAutofillArtifacts, 0);
+      }
+      var autofillObserver = new MutationObserver(scheduleAutofillScan);
+      autofillObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['style', 'class']
       });
-      landmarkObserver.observe(document.body, { childList: true });
+      scheduleAutofillScan();
     })();
   </script>
 </body>

@@ -4,7 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme.dart';
 
 class RegistrationPage extends StatefulWidget {
-  const RegistrationPage({super.key});
+  const RegistrationPage({
+    super.key,
+    this.demoMode = const bool.fromEnvironment('RESQUATO_DEMO'),
+  });
+
+  final bool demoMode;
 
   @override
   State<RegistrationPage> createState() => _RegistrationPageState();
@@ -18,6 +23,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
   bool _obscurePassword = true;
 
   Future<void> _register() async {
+    if (widget.demoMode) {
+      return;
+    }
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -159,6 +167,44 @@ class _RegistrationPageState extends State<RegistrationPage> {
                               ),
                             ),
                             const SizedBox(height: 18),
+                            if (widget.demoMode) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 11,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFF4D6),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: const Color(0xFFE8C878),
+                                  ),
+                                ),
+                                child: const Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.info_outline,
+                                      color: ResqColors.asphalt,
+                                      size: 18,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Demo build: account creation is disabled. Use the prefilled sign-in instead.',
+                                        style: TextStyle(
+                                          color: ResqColors.ink,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                             TextFormField(
                               controller: _usernameController,
                               decoration: const InputDecoration(
@@ -219,7 +265,10 @@ class _RegistrationPageState extends State<RegistrationPage> {
                             SizedBox(
                               height: 50,
                               child: ElevatedButton.icon(
-                                onPressed: _isLoading ? null : _register,
+                                onPressed:
+                                    _isLoading || widget.demoMode
+                                        ? null
+                                        : _register,
                                 icon:
                                     _isLoading
                                         ? const SizedBox(
@@ -230,12 +279,18 @@ class _RegistrationPageState extends State<RegistrationPage> {
                                             color: Colors.white,
                                           ),
                                         )
-                                        : const Icon(
-                                          Icons.arrow_forward,
+                                        : Icon(
+                                          widget.demoMode
+                                              ? Icons.block_outlined
+                                              : Icons.arrow_forward,
                                           size: 19,
                                         ),
                                 label: Text(
-                                  _isLoading ? 'Creating account' : 'Register',
+                                  widget.demoMode
+                                      ? 'Registration disabled in demo'
+                                      : _isLoading
+                                      ? 'Creating account'
+                                      : 'Register',
                                 ),
                               ),
                             ),

@@ -33,6 +33,27 @@ void main() {
     expect(find.text('Register'), findsOneWidget);
   });
 
+  testWidgets('demo registration disables impossible account creation', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: RegistrationPage(demoMode: true)),
+    );
+
+    expect(
+      find.text(
+        'Demo build: account creation is disabled. Use the prefilled sign-in instead.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Registration disabled in demo'), findsOneWidget);
+
+    final button = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Registration disabled in demo'),
+    );
+    expect(button.onPressed, isNull);
+  });
+
   testWidgets('fuel delivery validates fuel type inline before submission', (
     WidgetTester tester,
   ) async {
@@ -144,7 +165,6 @@ void main() {
       isFalse,
     );
   });
-
 
   testWidgets('impossible fuel quantity does not enter dispatch review', (
     WidgetTester tester,

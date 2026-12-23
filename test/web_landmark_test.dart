@@ -24,5 +24,6 @@ void main() {
       contains("input.removeAttribute('data-resq-autofill-artifact')"),
     );
     expect(html, contains("attributeFilter: ['style', 'class']"));
+    expect(html, isNot(contains("input.type === 'submit'")));
   });
 }

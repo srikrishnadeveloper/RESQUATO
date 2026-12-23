@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-KwGBb8bPkRU8aw2V+94AsZd8ysgGh4S7wTmG937Ub2o=' 'sha256-QYEW/fLuXsiE1eMFXCrso0R0fNfTagb72+9yBIiPR24='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; child-src 'none'; form-action 'none'; base-uri 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-KwGBb8bPkRU8aw2V+94AsZd8ysgGh4S7wTmG937Ub2o=' 'sha256-tFnNGguvNyCMMKKs3QX+iSVyIVopn8dCfmtc2zQT5A0='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; child-src 'none'; form-action 'none'; base-uri 'self'">
   <!--
     If you are serving your web app in a path other than the root, change the
     href value below to reflect the base path you are serving from.
@@ -138,7 +138,6 @@
       function scanAutofillArtifacts() {
         autofillScanScheduled = false;
         document.querySelectorAll('form[id^="flt-af-"] input').forEach(function (input) {
-          if (input.type === 'submit') return;
           var rect = input.getBoundingClientRect();
           var artifact = rect.width === 0 || rect.height === 0;
           if (artifact) {

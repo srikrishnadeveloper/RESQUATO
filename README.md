@@ -2,6 +2,8 @@
 
 A comprehensive Flutter mobile application that provides on-demand vehicle services including fuel delivery, roadside assistance, and vehicle service booking. RESQUATO connects users with service providers to solve vehicle-related problems efficiently.
 
+**Live demo:** [resquato.appwrite.network](https://resquato.appwrite.network) — credential-free demo-mode build running in the browser.
+
 ## 🌟 Features
 
 ### Core Services

@@ -77,7 +77,7 @@ The demo build skips Supabase initialization and signs in only with the local `d
 ### Installation
 ```bash
 # Clone the repository
-git clone <repository_url>
+git clone https://github.com/srikrishnadeveloper/RESQUATO.git
 cd RESQUATO
 
 # Install dependencies
